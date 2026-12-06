@@ -1,4 +1,4 @@
-<page route="/hr/approvals" title="Approvals" icon="inbox" roles="member" menu_badge="approvals_inbox">
+<page menu_when="has_employee" route="/hr/approvals" title="Approvals" icon="inbox" roles="member" menu_badge="approvals_inbox">
   <view type="list" source="approvals_inbox" open="{route}" create="/hr/approvals/reject" create_label="Reject an item">
     <search/>
     <columns>

@@ -1,4 +1,4 @@
-<page route="/hr/attendance/approvals/requests" title="Attendance requests to approve" icon="clipboard-check" menu_group="Approvals" sort="30">
+<page menu_when="has_employee" route="/hr/attendance/approvals/requests" title="Attendance requests to approve" icon="clipboard-check" menu_group="Approvals" sort="30">
   <view type="list" source="attendance_requests_waiting_for_me" create="/hr/attendance/approvals/requests/reject" create_label="Reject a request">
     <columns>
       <column field="employee" label="Employee"/>

@@ -198,3 +198,10 @@ mod tests {
         assert_eq!(parse_key("abc"), None);
     }
 }
+
+handler! {
+    /// Sidebar `menu_when`: the pages that need an employee record show only for an account linked to one.
+    fn has_employee(_: Option<Value>) -> bool {
+        Ok(!ask("hr", "my_employee", &json!({})).is_null())
+    }
+}

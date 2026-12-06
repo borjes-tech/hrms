@@ -21,3 +21,10 @@ pub fn my_employee() -> Result<Option<Record>> {
 pub fn my_id() -> Result<Option<String>> {
     Ok(my_employee()?.and_then(|m| text(&m, "id").map(str::to_string)))
 }
+
+handler! {
+    /// Sidebar `menu_when`: the pages that need an employee record show only for an account linked to one.
+    fn has_employee(_: Option<Value>) -> bool {
+        Ok(my_employee()?.is_some())
+    }
+}

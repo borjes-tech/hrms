@@ -1,4 +1,4 @@
-<page route="/hr/attendance/shift-requests" title="Shift requests" icon="repeat" sort="30">
+<page menu_when="has_employee" route="/hr/attendance/shift-requests" title="Shift requests" icon="repeat" sort="30">
   <view type="list" source="my_shift_requests" create="/hr/attendance/shift-requests/new" create_label="Ask">
     <columns>
       <column field="reference" label="Ref"/>

@@ -1,4 +1,4 @@
-<page route="/hr/loans" title="Staff loans" model="loan" icon="hand-coins">
+<page menu_when="has_employee" route="/hr/loans" title="Staff loans" model="loan" icon="hand-coins">
   <view type="list" model="loan" source="my_loans" create="/hr/loans/new" create_label="Ask for a loan">
     <columns>
       <column field="reference" label="Reference"/>

@@ -51,3 +51,10 @@ pub fn approver_of(employee_id: &str) -> Result<Option<String>> {
         .find(|boss| matches!(text(boss, "status"), Some("active" | "probation") | None) && text(boss, "id") != Some(employee_id))
         .and_then(|boss| text(boss, "id").map(str::to_string)))
 }
+
+handler! {
+    /// Sidebar `menu_when`: the pages that need an employee record show only for an account linked to one.
+    fn has_employee(_: Option<Value>) -> bool {
+        Ok(my_employee()?.is_some())
+    }
+}

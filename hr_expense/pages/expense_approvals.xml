@@ -1,4 +1,4 @@
-<page route="/hr/expenses/approvals" title="Reports to approve" model="expense_report" icon="check-check">
+<page menu_when="has_employee" route="/hr/expenses/approvals" title="Reports to approve" model="expense_report" icon="check-check">
   <modal name="flagged" title="Approve a flagged report" label="Approve a flagged report">
     <view type="form" function="approve_report" submit="Approve" success="Approved">
       <field name="id" label="Report" fieldType="many2one" source="reports_waiting_for_me" optionLabel="number" required="true"/>

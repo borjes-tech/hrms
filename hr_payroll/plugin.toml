@@ -127,3 +127,7 @@ name = "explain_payslip"
 description = "A payslip explained line by line: what each earning and deduction is and how it was worked out"
 function = "explain_payslip"
 schema = { type = "object", properties = { id = { type = "string", description = "The payslip's id, from my_payslips" } }, required = ["id"] }
+
+# Each record belongs to the company it was made in (the `company` plugin provides the scope).
+[data]
+isolation = "company.company"

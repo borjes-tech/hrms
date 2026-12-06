@@ -1,4 +1,4 @@
-<page route="/hr/my-other-income" title="My other income" model="pay_other_income" icon="wallet">
+<page menu_when="has_employee" route="/hr/my-other-income" title="My other income" model="pay_other_income" icon="wallet">
   <view type="list" model="pay_other_income" source="my_other_income" create="/hr/my-other-income/new" create_label="Declare">
     <columns>
       <column field="year" label="Year"/>

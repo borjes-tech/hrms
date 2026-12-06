@@ -1,4 +1,4 @@
-<page route="/hr/travel" title="Business travel" model="trv_trip" icon="plane">
+<page menu_when="has_employee" route="/hr/travel" title="Business travel" model="trv_trip" icon="plane">
   <view type="list" model="trv_trip" source="my_trips" open="/hr/travel/trips/{id}" create="/hr/travel/new" create_label="Plan a trip">
     <filter field="state" label="State" options="Draft=draft,Submitted=submitted,Approved=approved,Rejected=rejected,Completed=completed,Cancelled=cancelled"/>
     <columns>

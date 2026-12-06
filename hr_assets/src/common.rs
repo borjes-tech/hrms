@@ -28,3 +28,10 @@ pub fn employee(id: &str) -> Result<Record> {
     let found: Option<Record> = plugins::call("hr", "get_employee", &json!({ "id": id }))?;
     found.ok_or_else(|| Error::msg(format!("there is no employee `{id}`")))
 }
+
+handler! {
+    /// Sidebar `menu_when`: the pages that need an employee record show only for an account linked to one.
+    fn has_employee(_: Option<Value>) -> bool {
+        Ok(my_employee()?.is_some())
+    }
+}

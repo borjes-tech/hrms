@@ -1,4 +1,4 @@
-<page route="/hr/attendance/approvals/shifts" title="Shift requests to approve" icon="clipboard-check" menu_group="Approvals" sort="20">
+<page menu_when="has_employee" route="/hr/attendance/approvals/shifts" title="Shift requests to approve" icon="clipboard-check" menu_group="Approvals" sort="20">
   <view type="list" source="shift_requests_waiting_for_me" create="/hr/attendance/approvals/shifts/reject" create_label="Reject a request">
     <columns>
       <column field="employee" label="Employee"/>

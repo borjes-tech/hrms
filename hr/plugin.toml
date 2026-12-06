@@ -150,3 +150,7 @@ name = "org_chart"
 description = "The reporting structure: who reports to whom, optionally below one person"
 function = "org_chart"
 schema = { type = "object", properties = { root = { type = "string", description = "An employee's id to start from; the top when left out" } } }
+
+# Each record belongs to the company it was made in (the `company` plugin provides the scope).
+[data]
+isolation = "company.company"

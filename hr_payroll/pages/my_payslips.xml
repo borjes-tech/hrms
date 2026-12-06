@@ -1,4 +1,4 @@
-<page route="/hr/my-payslips" title="My payslips" model="payslip" icon="receipt">
+<page menu_when="has_employee" route="/hr/my-payslips" title="My payslips" model="payslip" icon="receipt">
   <header title="My payslips">
     <button label="Download Excel" function="export_my_payslips" format="xlsx"/>
     <button label="Download PDF" function="export_my_payslips" format="pdf"/>

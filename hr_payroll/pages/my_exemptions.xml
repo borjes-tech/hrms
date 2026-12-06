@@ -1,4 +1,4 @@
-<page route="/hr/my-exemptions" title="My tax declarations" model="pay_exemption_declaration" icon="file-check">
+<page menu_when="has_employee" route="/hr/my-exemptions" title="My tax declarations" model="pay_exemption_declaration" icon="file-check">
   <view type="list" model="pay_exemption_declaration" source="my_exemptions" create="/hr/my-exemptions/new" create_label="Declare">
     <columns>
       <column field="year" label="Year"/>

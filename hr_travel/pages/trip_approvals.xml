@@ -1,4 +1,4 @@
-<page route="/hr/travel/approvals" title="Trips to approve" model="trv_trip" icon="check-check">
+<page menu_when="has_employee" route="/hr/travel/approvals" title="Trips to approve" model="trv_trip" icon="check-check">
   <view type="list" model="trv_trip" source="trips_waiting_for_me" create="/hr/travel/reject" create_label="Reject a trip">
     <columns>
       <column field="reference" label="Reference"/>

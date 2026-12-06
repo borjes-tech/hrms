@@ -1,4 +1,4 @@
-<page route="/hr/fleet/mine" title="My vehicles" model="flt_assignment" icon="key">
+<page menu_when="has_employee" route="/hr/fleet/mine" title="My vehicles" model="flt_assignment" icon="key">
   <view type="list" model="flt_assignment" source="my_vehicles" create="/hr/fleet/log" create_label="Log use">
     <columns>
       <column field="vehicle" label="Vehicle"/>

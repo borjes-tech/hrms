@@ -1,4 +1,4 @@
-<page route="/hr/my-letters" title="My letters" model="career_letter" icon="file-text">
+<page menu_when="has_employee" route="/hr/my-letters" title="My letters" model="career_letter" icon="file-text">
   <view type="list" model="career_letter" source="my_letters">
     <columns>
       <column field="reference" label="Reference"/>

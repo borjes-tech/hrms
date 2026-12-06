@@ -74,3 +74,10 @@ pub fn calendar_for(employee: Option<&Record>, from: NaiveDate, to: NaiveDate) -
     }
     Ok(calendar)
 }
+
+handler! {
+    /// Sidebar `menu_when`: the pages that need an employee record show only for an account linked to one.
+    fn has_employee(_: Option<Value>) -> bool {
+        Ok(my_employee()?.is_some())
+    }
+}

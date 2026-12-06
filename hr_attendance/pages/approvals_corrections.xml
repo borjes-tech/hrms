@@ -1,4 +1,4 @@
-<page route="/hr/attendance/approvals/corrections" title="Corrections to approve" icon="clipboard-check" menu_group="Approvals" sort="10">
+<page menu_when="has_employee" route="/hr/attendance/approvals/corrections" title="Corrections to approve" icon="clipboard-check" menu_group="Approvals" sort="10">
   <view type="list" source="corrections_waiting_for_me" create="/hr/attendance/approvals/corrections/reject" create_label="Reject a correction">
     <columns>
       <column field="employee" label="Employee"/>

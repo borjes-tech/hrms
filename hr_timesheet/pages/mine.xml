@@ -1,4 +1,4 @@
-<page route="/hr/timesheets" title="My timesheet" model="ts_entry" icon="clock">
+<page menu_when="has_employee" route="/hr/timesheets" title="My timesheet" model="ts_entry" icon="clock">
   <view type="list" model="ts_entry" source="my_timesheet" create="/hr/timesheets/new" create_label="Log hours">
     <columns>
       <column field="work_date" label="Day" fieldType="date"/>

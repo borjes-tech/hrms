@@ -1,4 +1,4 @@
-<page route="/hr/start" title="Start" icon="house" sort="0" roles="member">
+<page menu_when="has_employee" route="/hr/start" title="Start" icon="house" sort="0" roles="member">
   <heading source="landing_header"/>
   <view type="board" source="landing_board"/>
   <tiles title="For everyone" cols="4">

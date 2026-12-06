@@ -1,4 +1,4 @@
-<page route="/hr/insurance" title="Insurance" model="ins_claim" icon="shield-check">
+<page menu_when="has_employee" route="/hr/insurance" title="Insurance" model="ins_claim" icon="shield-check">
   <view type="list" model="ins_claim" source="my_insurance_claims" create="/hr/insurance/claim" create_label="New claim" open="/hr/insurance/claims/{id}">
     <columns>
       <column field="reference" label="Reference"/>

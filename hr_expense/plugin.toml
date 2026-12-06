@@ -106,3 +106,7 @@ key = "hr_expense.reimburse_through_payroll"
 label = "Pay expense reimbursements through payroll"
 value = false
 description = "When on (and HR Compensation is installed), an approved report's amount owed is added to the next payslip as Expense reimbursement and the report is closed. Reports in another currency than the base one are still paid by finance. Payroll structures need a component with the formula adj_expense_reimbursement."
+
+# Each record belongs to the company it was made in (the `company` plugin provides the scope).
+[data]
+isolation = "company.company"

@@ -63,3 +63,7 @@ workspace = "hrms"
 name = "hr.employee_status_changed"
 direction = "listen"
 handler = "on_employee_status_changed"
+
+# Each record belongs to the company it was made in (the `company` plugin provides the scope).
+[data]
+isolation = "company.company"

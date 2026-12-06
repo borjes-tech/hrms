@@ -1,4 +1,4 @@
-<page route="/hr/benefits" title="Benefits" model="bnf_claim" icon="gift">
+<page menu_when="has_employee" route="/hr/benefits" title="Benefits" model="bnf_claim" icon="gift">
   <view type="list" model="bnf_claim" source="my_benefit_claims" create="/hr/benefits/claim" create_label="New claim">
     <columns>
       <column field="reference" label="Reference"/>

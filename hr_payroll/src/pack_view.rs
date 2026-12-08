@@ -91,6 +91,16 @@ fn detail(input: Id) -> Result<Value> {
             explanation.push_str(&format!("\n- {name}: {}", constant_text(value)));
         }
     }
+    for (name, option) in described["options"].as_object().into_iter().flatten() {
+        let default = option["default"].as_str().unwrap_or_default();
+        explanation.push_str(&format!("\n\n**Choice `{name}`:** {} (a structure picks one)\n", option["label"].as_str().unwrap_or_default()));
+        for (pick, choice) in option["choices"].as_object().into_iter().flatten() {
+            let sets: Vec<String> = choice["constants"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}")).collect();
+            let source = choice["source_ref"].as_str().map(|s| format!("; source: {s}")).unwrap_or_default();
+            let mark = if pick == default { " (default)" } else { "" };
+            explanation.push_str(&format!("\n- `{pick}`{mark}: {} ({}{source})", choice["label"].as_str().unwrap_or_default(), sets.join(", ")));
+        }
+    }
     if row["verified"] != json!(true) {
         explanation.push_str("\n\n**Not verified:** nobody has checked every figure against the source yet. A pay run that uses it cannot be approved.");
     }
@@ -154,7 +164,8 @@ fn tests(input: Id) -> Result<Vec<Value>> {
         .flatten()
         .enumerate()
         .map(|(i, t)| {
-            let inputs: Vec<String> = t["inputs"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}")).collect();
+            let options = t["options"].as_object().into_iter().flatten().map(|(k, v)| format!("{k}: {}", v.as_str().unwrap_or_default()));
+            let inputs: Vec<String> = options.chain(t["inputs"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}"))).collect();
             json!({ "id": i, "name": t["name"], "inputs": inputs.join(", "), "expect": t["expect"], "origin": t["origin"].as_str().unwrap_or("not stated") })
         })
         .collect())

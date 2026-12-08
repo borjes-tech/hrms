@@ -34,6 +34,9 @@ pub(crate) struct PackUse {
     arguments: BTreeMap<String, String>,
     #[serde(default)]
     tags: Vec<String>,
+    /// For each option the pack offers (`method`: `formula` or `table`, say), the choice; the rest take the default.
+    #[serde(default)]
+    options: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -129,7 +132,8 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
     let mut used = Vec::new();
     for usage in &input.packs {
         let record = db::find::<Record>("pay_rule_pack").filter("pack_id", usage.pack.as_str()).filter("is_active", true).first()?.ok_or_else(|| Error::msg(format!("there is no rule pack `{}`", usage.pack)))?;
-        let pack = parse_stored(&record)?;
+        let (description, chosen) = crate::choices::choose(&record["description"], &usage.options)?;
+        let pack = RulePack::parse(&description.to_string(), text(&record, "expression").unwrap_or_default()).map_err(Error::msg)?;
         if pack.info.currency != structure.currency {
             return Err(Error::msg(format!("the rule pack `{}` is in {}, the structure in {}", usage.pack, pack.info.currency, structure.currency)));
         }
@@ -143,7 +147,7 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
         component.tags = usage.tags.clone();
         structure.constants.extend(constants);
         structure.components.push(component);
-        used.push(json!({ "pack": usage.pack, "hash": record["hash"], "verified": record["verified"] }));
+        used.push(json!({ "pack": usage.pack, "hash": record["hash"], "verified": record["verified"], "options": chosen }));
     }
     // Payslips keep two digits, so a structure that rounds to anything else cannot be stored faithfully.
     if structure.rounding.digits != 2 || structure.components.iter().any(|c| c.round.is_some_and(|r| r.digits != 2)) {
@@ -175,10 +179,6 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
         .ok_or_else(|| Error::msg("the structure was saved but cannot be read back"))
 }
 
-fn parse_stored(record: &Record) -> Result<RulePack> {
-    RulePack::parse(&record["description"].to_string(), text(record, "expression").unwrap_or_default()).map_err(Error::msg)
-}
-
 fn import_pack(input: ImportPack) -> Result<Record> {
     require_admin()?;
     store_pack(input.description, input.expression)
@@ -195,7 +195,7 @@ pub(crate) fn store_pack(description_json: Value, expression: String) -> Result<
     let input = ImportPack { description: description_json, expression };
     let description = input.description.to_string();
     let pack = RulePack::parse(&description, &input.expression).map_err(Error::msg)?;
-    let results = pack.run_tests();
+    let results = crate::choices::run_tests(&input.description, &input.expression)?;
     if results.is_empty() {
         return Err(Error::msg("a rule pack comes with tests"));
     }

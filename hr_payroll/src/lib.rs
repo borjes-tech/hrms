@@ -1,6 +1,7 @@
 mod approval;
 mod bank_file;
 mod calc;
+mod choices;
 mod common;
 mod correction;
 mod email;

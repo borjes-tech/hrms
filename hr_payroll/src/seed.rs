@@ -1,7 +1,7 @@
 //! The rule packs shipped with the plugin: `assets/rule_packs.zip`, built into the plugin and loaded into
 //! `pay_rule_pack` when the plugin is installed or upgraded.
 //!
-//! Layout of the zip: `<country>/<name>.cel` (the expression) beside `<country>/<name>.json` (the description,
+//! Layout of the zip: `<country>/<name>.sfl` (the expression) beside `<country>/<name>.json` (the description,
 //! with its own tests). The archive is stored without compression, so the plugin needs no decompressor
 //! (`scripts/pack_zip.py` in the tax rules repository makes it). A pack whose id is already there is left
 //! alone: an edition is never changed, a new edition has a new id. A pack that fails its own tests is
@@ -68,8 +68,8 @@ fn seed() -> Result<Value> {
     let files = unzip_stored(BUNDLE)?;
     let (mut added, mut kept, mut failed) = (Vec::new(), Vec::new(), Vec::new());
     let mut more = false;
-    for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".cel")) {
-        let meta = format!("{}.json", name.trim_end_matches(".cel"));
+    for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
+        let meta = format!("{}.json", name.trim_end_matches(".sfl"));
         let Some(description) = files.get(&meta) else {
             failed.push(json!({ "pack": name, "error": "no description beside it" }));
             continue;
@@ -108,10 +108,10 @@ mod tests {
     #[test]
     fn the_shipped_archive_reads_and_every_pack_has_a_description() -> Result<()> {
         let files = unzip_stored(BUNDLE)?;
-        let cel: Vec<&String> = files.keys().filter(|n| n.ends_with(".cel")).collect();
+        let cel: Vec<&String> = files.keys().filter(|n| n.ends_with(".sfl")).collect();
         assert!(!cel.is_empty(), "the archive holds no pack");
         for name in cel {
-            assert!(files.contains_key(&format!("{}.json", name.trim_end_matches(".cel"))), "{name} has no description");
+            assert!(files.contains_key(&format!("{}.json", name.trim_end_matches(".sfl"))), "{name} has no description");
         }
         Ok(())
     }
@@ -119,10 +119,10 @@ mod tests {
     #[test]
     fn every_shipped_pack_passes_its_own_tests() -> Result<()> {
         let files = unzip_stored(BUNDLE)?;
-        for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".cel")) {
-            let description = &files[&format!("{}.json", name.trim_end_matches(".cel"))];
-            let pack = sp_engine::RulePack::parse(description, expression).map_err(Error::msg)?;
-            let results = pack.run_tests();
+        for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
+            let description = &files[&format!("{}.json", name.trim_end_matches(".sfl"))];
+            let parsed: Value = serde_json::from_str(description).map_err(|e| Error::msg(e.to_string()))?;
+            let results = crate::choices::run_tests(&parsed, expression)?;
             assert!(!results.is_empty(), "{name} has no tests");
             for (test, outcome) in results {
                 assert!(outcome.is_ok(), "{name} / {test}: {outcome:?}");

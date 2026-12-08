@@ -256,12 +256,17 @@ fn short_id(id: &str) -> String {
     s.chars().take(16).collect()
 }
 
-fn series_key(rule_id: &str, ctx: &NumberContext, reset: &str, day: NaiveDate) -> String {
+/// The counter a number is drawn from. Department and employment type split the count only when the pattern
+/// prints them: `EMP-{number}` is one company-wide series, so two departments never both get EMP-0001.
+fn series_key(rule_id: &str, pattern: &str, ctx: &NumberContext, reset: &str, day: NaiveDate) -> String {
+    let by_dept = pattern.contains("{department");
+    let by_kind = pattern.contains("{employment_type}");
     let dept = ctx
         .department
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
+        .filter(|_| by_dept)
         .map(|s| short_id(s))
         .unwrap_or_else(|| "*".into());
     let kind = ctx
@@ -269,6 +274,7 @@ fn series_key(rule_id: &str, ctx: &NumberContext, reset: &str, day: NaiveDate) -
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
+        .filter(|_| by_kind)
         .map(|s| s.chars().take(8).collect::<String>().to_ascii_lowercase())
         .unwrap_or_else(|| "*".into());
     let year = match reset {
@@ -349,10 +355,8 @@ pub fn allocate(ctx: &NumberContext) -> Result<String> {
         None => (FALLBACK_PATTERN.to_string(), "never", "fallback".to_string()),
     };
     let width = number_width(&pattern);
-    let series = series_key(&rule_id, ctx, reset, day);
+    let series = series_key(&rule_id, &pattern, ctx, reset, day);
     // Empty prefix: digits only; expand_pattern places them where `{number}` sits.
-    let seq = next_number(&series, "", width)?;
-    let number = seq.parse::<i64>().unwrap_or(1);
     let dept_code = department_token(ctx.department.as_deref())?;
     let emp_type = ctx
         .employment_type
@@ -361,7 +365,16 @@ pub fn allocate(ctx: &NumberContext) -> Result<String> {
         .filter(|s| !s.is_empty())
         .unwrap_or("")
         .to_ascii_lowercase();
-    Ok(expand_pattern(&pattern, number, width, day, &dept_code, &emp_type))
+    // A series can meet numbers given out before (a rule changed, or numbers were split by department
+    // before 0.4.2): skip those rather than refuse the hire on the unique index.
+    for _ in 0..1000 {
+        let seq = next_number(&series, "", width)?;
+        let number = expand_pattern(&pattern, seq.parse::<i64>().unwrap_or(1), width, day, &dept_code, &emp_type);
+        if db::find::<Record>("employee").filter("employee_no", number.as_str()).first()?.is_none() {
+            return Ok(number);
+        }
+    }
+    Err(Error::msg("the next 1000 employee numbers of this series are all taken; check the numbering rule"))
 }
 
 /// Preview the next number without consuming a counter (uses next+1 peek via pattern only with placeholder).
@@ -626,4 +639,24 @@ mod tests {
         assert_eq!(sanitize_token("dep a"), "DEP-A");
         assert_eq!(sanitize_token("Finance"), "FINANCE");
     }
+    #[test]
+    fn a_number_is_split_by_department_only_when_the_pattern_shows_it() {
+        let day = NaiveDate::from_ymd_opt(2026, 3, 1).unwrap();
+        let ctx = |d: &str, t: &str| NumberContext {
+            department: Some(d.into()),
+            employment_type: Some(t.into()),
+            ..Default::default()
+        };
+        let (a, b) = (ctx("department:sales", "full_time"), ctx("department:ops", "contract"));
+        assert_eq!(series_key("r", "EMP-{number}", &a, "never", day), series_key("r", "EMP-{number}", &b, "never", day));
+        assert_ne!(
+            series_key("r", "{department_code}-{number}", &a, "never", day),
+            series_key("r", "{department_code}-{number}", &b, "never", day)
+        );
+        assert_ne!(
+            series_key("r", "{employment_type}-{number}", &a, "never", day),
+            series_key("r", "{employment_type}-{number}", &b, "never", day)
+        );
+    }
+
 }

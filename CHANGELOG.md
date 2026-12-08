@@ -3,6 +3,9 @@
 Notable changes to the HRMS plugins, newest first. Dates are commit dates.
 
 ## 2026-12-08
+- `tests/hr_e2e.py`: hiring across departments, plain messages, and a pay run paged through to the last payslip.
+- `hr` 0.4.2: employee numbers are counted per department or employment type only when the pattern prints them (`EMP-{number}` is one series, so two departments no longer both hand out EMP-0001), and a number already in use is skipped. Database and kernel errors are logged and no longer shown to people.
+- `hr_payroll` 0.1.3: the pay run's Payslips tab pages through every payslip (50 a page) instead of showing the first 50.
 - `hr_attendance` 0.2.3: `get_shift` and `get_location` take a typed `id`. A missing id is refused as for every other `get_*`, and an empty one finds nothing, instead of a database error ("plugin invocation failed" in Configurations).
 - `hr_payroll` 0.1.2: a formula that names a component in capitals (`BASIC` for `basic`) is refused when the component is created or changed, and `compose_structure` says which word to fix instead of the engine's "is not a component". `assign_structure` (and the simulator) accept a structure's record id as well as its code.
 - `hr` 0.4.1: adding terms on a day that already has terms says so plainly, without the database index message.

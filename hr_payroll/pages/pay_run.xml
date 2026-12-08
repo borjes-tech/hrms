@@ -55,7 +55,7 @@
         </view>
       </page>
       <page title="Payslips">
-        <view type="list" source="list_payslips">
+        <view type="list" source="list_payslips" page_size="50">
           <columns>
             <column field="employee_name" label="Employee"/>
             <column field="gross" label="Gross"/>

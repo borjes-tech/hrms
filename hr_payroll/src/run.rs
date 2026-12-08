@@ -106,6 +106,8 @@ struct Slips {
     after: Option<String>,
     #[serde(default)]
     limit: Option<u32>,
+    #[serde(default)]
+    offset: Option<u32>,
 }
 
 fn dates(run: &Record) -> Result<(aether_sdk::dates::NaiveDate, aether_sdk::dates::NaiveDate)> {
@@ -817,14 +819,24 @@ handler! {
         progress(input)
     }
 
-    fn list_payslips(input: Slips) -> Vec<Record> {
+    /// One page of a run's payslips and how many there are, as a paged list view asks
+    /// (`limit`/`offset`; `after` an employee id still works as a cursor).
+    fn list_payslips(input: Slips) -> Value {
         require_payroll_staff()?;
         let run = require("pay_run", &input.run, "run")?;
-        let mut filter = Filter::eq("run", input.run.as_str()).and(Filter::eq("attempt", int(&run, "attempt")));
-        if let Some(after) = &input.after {
-            filter = filter.and(Filter::gt("employee", after.as_str()));
-        }
-        db::find::<Record>("payslip").matching(filter).order_by("employee").limit(input.limit.unwrap_or(50).min(200)).all()
+        let all = Filter::eq("run", input.run.as_str()).and(Filter::eq("attempt", int(&run, "attempt")));
+        let total = db::count("payslip", all.clone())?;
+        let filter = match &input.after {
+            Some(after) => all.and(Filter::gt("employee", after.as_str())),
+            None => all,
+        };
+        let rows: Vec<Record> = db::find("payslip")
+            .matching(filter)
+            .order_by("employee")
+            .offset(input.offset.unwrap_or(0))
+            .limit(input.limit.unwrap_or(50).min(200))
+            .all()?;
+        Ok(json!({ "rows": rows, "total": total }))
     }
 
     fn list_pay_errors(input: Id) -> Vec<Record> {

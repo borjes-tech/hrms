@@ -6,12 +6,33 @@ pub use aether_sdk::records::{id_of, is_off, pick, require, text, today, Record}
 
 pub use aether_sdk::records::next_number;
 
-/// A write that fails with a plain message for the caller when the kernel refuses it.
+/// A write that fails with a plain message for the caller when the kernel refuses it. Messages written for
+/// people (a rule's refusal, a value the model refused, a guarded write that changed) pass through; database
+/// and kernel internals go to the log, and the person sees only `what`.
 pub fn explain<T>(result: Result<T>, what: &str) -> Result<T> {
     result.map_err(|error| match error {
         Error::Message(message) => Error::Message(message),
-        other => Error::msg(format!("{what}: {other}")),
+        Error::InvalidRequest(message) if message.starts_with("aether: ") => {
+            Error::msg(format!("{what}: {}", message.trim_start_matches("aether: ")))
+        }
+        other => {
+            aether_sdk::log::error(format!("{what}: {other}"));
+            Error::msg(what)
+        }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explain_hides_database_internals() {
+        let raw: Result<()> = Err(Error::Database("Database index `idx_x` already contains 'E1', with record `employee:abc`".into()));
+        assert_eq!(explain(raw, "could not create this employee").unwrap_err().to_string(), "could not create this employee");
+        let plain: Result<()> = Err(Error::msg("only HR staff can do that"));
+        assert_eq!(explain(plain, "x").unwrap_err().to_string(), "only HR staff can do that");
+    }
 }
 
 /// Organisation-wide figures are for HR staff.

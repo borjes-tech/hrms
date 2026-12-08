@@ -2,7 +2,7 @@
 name = "hr_payroll"
 icon_path = "assets/logo.svg"
 label = "Payroll"
-version = "0.1.2"
+version = "0.1.3"
 description = "Pay runs calculated by the Swift payroll engine in parallel batches, approved by a second person."
 long_description = """
 A salary structure is a list of components with exact-decimal formulas (the Swift payroll engine): earnings,

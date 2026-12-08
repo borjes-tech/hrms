@@ -1,5 +1,12 @@
 # Tax setup: what exists and what is missing
 
+> **Update 2026-12-08.** Done since this was written: rule pack options (formula or the authority's table) in the
+> engine and the packs; a **New salary structure** page (`/hr/config/payroll/structures/new`) with the rule, its
+> choice and the base (gross by default); `compose_structure` takes rule packs; packs are kept once for the whole
+> organization; the Rule picker follows the company's country. The reader's guide is the manual
+> `manuals/tax_rules.md` (in the app: *Tax rules and salary structures*). Still open: listed there under
+> "What is not there yet".
+
 Checked 2026-12-08 against `hr_payroll` and `hr_config` (the screens live in `hr_config`, under HR Configuration → Payroll).
 
 ## Two ways to describe income tax

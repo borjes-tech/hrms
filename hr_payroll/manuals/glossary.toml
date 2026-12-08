@@ -35,3 +35,29 @@ term = "Tax exemption"
 definition = "An amount you declare, with proof, that lowers taxable pay once payroll verifies it."
 pages = ["/hr/my-exemptions", "/hr/my-exemptions/new"]
 manual = "my_payslips"
+
+[[term]]
+id = "rule_pack"
+term = "Rule pack"
+aliases = ["Tax rule", "Statutory rule"]
+definition = "One tax or contribution of one country and edition (such as gm.paye.2025_r2): its rates, formula, source and own tests. Loaded once for the whole organization; an edition is never changed."
+pages = ["/hr/config/payroll/structures/new", "/hr/config/payroll/structures/{id}"]
+see = ["pack_choice", "salary_structure"]
+manual = "tax_rules"
+
+[[term]]
+id = "pack_choice"
+term = "Rule choice"
+aliases = ["How it is worked out", "Option"]
+definition = "A way a [rule pack](#rule_pack) may be worked out, such as the exact formula or the tax authority's printed table. Picked per salary structure; the default applies otherwise."
+pages = ["/hr/config/payroll/structures/new"]
+see = ["rule_pack"]
+manual = "tax_rules"
+
+[[term]]
+id = "tax_band"
+term = "Tax band"
+aliases = ["Bracket", "Slab"]
+definition = "A slice of yearly income taxed at one rate. Each rate applies only to the part of income inside its band; monthly pay is turned into a year, taxed, and shared back over the months."
+pages = ["/hr/config/payroll/structures/new"]
+manual = "tax_rules"

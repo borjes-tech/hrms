@@ -257,8 +257,19 @@ fn set_setting(input: Setting) -> Result<Record> {
     }
 }
 
-/// The newest active version of a structure, or the one asked for.
+/// The newest active version of a structure, or the one asked for. `code` may also be a structure's record id (as the
+/// pages and other answers give it): that exact version is used.
 pub fn find_structure(code: &str, version: Option<&str>) -> Result<Record> {
+    if code.contains(':') {
+        let row = require("pay_structure", code, "salary structure")?;
+        if row.get("is_active") == Some(&json!(false)) {
+            return Err(Error::msg(format!("the structure `{}` is switched off", text(&row, "code").unwrap_or(code))));
+        }
+        if let Some(version) = version.filter(|v| text(&row, "version") != Some(*v)) {
+            return Err(Error::msg(format!("that structure is version {}, not {version}", text(&row, "version").unwrap_or("?"))));
+        }
+        return Ok(row);
+    }
     let mut find = db::find::<Record>("pay_structure").filter("code", code).filter("is_active", true).order_by("-version").limit(50);
     if let Some(version) = version {
         find = find.filter("version", version);

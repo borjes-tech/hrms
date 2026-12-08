@@ -2,6 +2,11 @@
 
 Notable changes to the HRMS plugins, newest first. Dates are commit dates.
 
+## 2026-12-08
+- `hr_attendance` 0.2.3: `get_shift` and `get_location` take a typed `id`. A missing id is refused as for every other `get_*`, and an empty one finds nothing, instead of a database error ("plugin invocation failed" in Configurations).
+- `hr_payroll` 0.1.2: a formula that names a component in capitals (`BASIC` for `basic`) is refused when the component is created or changed, and `compose_structure` says which word to fix instead of the engine's "is not a component". `assign_structure` (and the simulator) accept a structure's record id as well as its code.
+- `hr` 0.4.1: adding terms on a day that already has terms says so plainly, without the database index message.
+
 ## 2026-12-02
 - Sync of pending work across the plugins: page and plugin updates, per-plugin `manuals/`, reject pages for approvals, attendance and career, tax rule pages in `hr_config`, and agent/editor config files.
 - Removed `employee_personal`, `employee_bank` and `employee_contacts` pages.

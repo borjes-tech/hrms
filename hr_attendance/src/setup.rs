@@ -43,6 +43,11 @@ struct Assign {
     valid_to: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct Id {
+    id: String,
+}
+
 /// A shift record as the rules see it.
 pub fn shift_of(record: &Record) -> Result<Shift> {
     let int = |field: &str| record.get(field).and_then(Value::as_i64).unwrap_or(0);
@@ -450,16 +455,24 @@ handler! {
         edit_shift(input)
     }
 
-    fn get_shift(input: Record) -> Option<Record> {
-        db::get("att_shift", text(&input, "id").unwrap_or_default())
+    fn get_shift(input: Id) -> Option<Record> {
+        // An empty id finds nothing; the database would refuse it as an invalid record id.
+        if input.id.trim().is_empty() {
+            return Ok(None);
+        }
+        db::get("att_shift", &input.id)
     }
 
     fn update_location(input: Record) -> Record {
         edit_location(input)
     }
 
-    fn get_location(input: Record) -> Option<Record> {
-        db::get("att_location", text(&input, "id").unwrap_or_default())
+    fn get_location(input: Id) -> Option<Record> {
+        // An empty id finds nothing; the database would refuse it as an invalid record id.
+        if input.id.trim().is_empty() {
+            return Ok(None);
+        }
+        db::get("att_location", &input.id)
     }
 
     fn list_shifts(_: Empty) -> Vec<Record> {

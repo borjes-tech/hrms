@@ -27,6 +27,38 @@ fn code_ok(code: &str) -> Result<String> {
     Ok(code)
 }
 
+/// Words of a formula written with capitals (`BASIC`), each with its lower-case form. Component codes are stored in lower
+/// case, so such a word can only name a component in that form.
+fn capitalised_words(text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+        if word.starts_with(|c: char| c.is_ascii_alphabetic()) && word.chars().any(|c| c.is_ascii_uppercase()) {
+            let lower = word.to_lowercase();
+            if !out.iter().any(|(w, _)| w == word) {
+                out.push((word.to_string(), lower));
+            }
+        }
+    }
+    out
+}
+
+/// Refuses a formula that names a component in capitals: the engine would not find it, and the mistake would only show
+/// when a structure is composed.
+fn check_component_case(texts: &[Option<&str>], known: impl Fn(&str) -> Result<bool>) -> Result<()> {
+    for text in texts.iter().flatten() {
+        for (word, lower) in capitalised_words(text) {
+            if known(&lower)? {
+                return Err(Error::msg(format!("component codes are lower case: write `{lower}`, not `{word}`")));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn component_exists(code: &str) -> Result<bool> {
+    Ok(db::count("pay_component", Filter::eq("code", code))? > 0)
+}
+
 // ---- components -------------------------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -78,6 +110,7 @@ fn create_component(input: NewComponent) -> Result<Record> {
     if db::count("pay_component", Filter::eq("code", code.as_str()))? > 0 {
         return Err(Error::msg(format!("the component `{code}` exists")));
     }
+    check_component_case(&[input.formula.as_deref(), input.when_expr.as_deref()], |c| Ok(c == code || component_exists(c)?))?;
     db::create(
         "pay_component",
         &json!({
@@ -129,6 +162,7 @@ fn edit_component(input: EditComponent) -> Result<Record> {
     if !ok {
         return Err(Error::msg(format!("a component whose amount comes from `{source}` needs that field filled in")));
     }
+    check_component_case(&[formula.as_deref(), input.when_expr.as_deref()], component_exists)?;
     let mut changes = json!({ "source": source, "formula": formula, "amount": amount, "input_name": input_name });
     if let Some(v) = input.label.filter(|l| !l.trim().is_empty()) {
         changes["label"] = json!(v);
@@ -281,6 +315,9 @@ fn compose(input: Compose) -> Result<Record> {
         }
         components.push(component);
     }
+    // A component saved before this check could still name another in capitals; say so instead of the engine's
+    // "is not a component".
+    check_component_case(&[Some(seen_text.as_str())], |c| Ok(input.components.iter().any(|code| code == c)))?;
     let mentions = |name: &str| seen_text.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| w == name);
     let mut inputs: Vec<Value> = vec![
         json!({ "name": "base_salary" }),
@@ -986,5 +1023,26 @@ handler! {
 
     fn bulk_assign_structure(input: Bulk) -> Value {
         bulk_assign(input)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capitals_naming_a_component_are_refused() {
+        let known = |c: &str| Ok(c == "basic");
+        let err = check_component_case(&[Some("BASIC * 0.05")], known).unwrap_err();
+        assert!(err.to_string().contains("write `basic`, not `BASIC`"));
+        assert!(check_component_case(&[Some("basic * 0.05"), None], known).is_ok());
+        // Capitals that name no component (an input, a constant) are left to the engine.
+        assert!(check_component_case(&[Some("MAX_PAY + basic")], known).is_ok());
+    }
+
+    #[test]
+    fn capitalised_words_skip_numbers_and_lower_case() {
+        let words = capitalised_words("Basic*2 + basic + 1E3 + Basic");
+        assert_eq!(words, vec![("Basic".to_string(), "basic".to_string())]);
     }
 }

@@ -453,6 +453,10 @@ pub fn create(employee: &Record, date_from: &str, terms: &Record) -> Result<Reco
     data["employee"] = json!(employee_id);
     data["date_from"] = json!(format_date(from));
     data["state"] = json!("planned");
+    let day = format_date(from);
+    if db::count("employment", Filter::eq("employee", employee_id).and(Filter::eq("date_from", day.as_str())))? > 0 {
+        return Err(Error::msg(format!("this person already has terms starting {day}: change those terms instead")));
+    }
     let created: Record = explain(db::create("employment", &data), "there may already be terms starting that day")?;
     refresh(employee_id)?;
     Ok(db::get::<Record>("employment", id_of(&created)?)?.unwrap_or(created))

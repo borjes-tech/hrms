@@ -363,7 +363,7 @@ pub(crate) struct ForCompany {
 fn country_code_for(company: Option<&str>) -> Result<Option<String>> {
     let found: Option<Value> = match company {
         Some(id) if !id.is_empty() => plugins::call("company", "get_company", &json!({ "id": id })).ok(),
-        _ => plugins::call::<Option<Value>>("company", "get_default_company", &json!({})).ok().flatten(),
+        _ => plugins::call::<Option<Value>>("company", "get_working_company", &json!({})).ok().flatten(),
     };
     let country_id = found.as_ref().and_then(|c| c.get("country")).and_then(Value::as_str).map(str::to_string);
     if let Some(id) = country_id {
@@ -395,19 +395,22 @@ handler! {
         backfill_outlines()
     }
 
-    /// The country of a company (`company`, else the default company), so payroll knows which country pack applies.
+    /// The country of a company (`company`, else the one being worked in), so payroll knows which country pack applies.
     /// `country` is null until a country is chosen for the company or the organization.
     fn payroll_country(input: ForCompany) -> Value {
         require_payroll_staff()?;
         Ok(json!({ "country": country_code_for(input.company.as_deref())? }))
     }
 
-    /// The active rule packs of a company's country (`company`, else the default company). Empty until a country is chosen.
+    /// The active rule packs of a company's country (`company`, else the one being worked in); every active pack
+    /// while no country is chosen, so a picker is never empty for that reason.
     fn org_rule_packs(input: ForCompany) -> Vec<Record> {
         require_payroll_staff()?;
+        let active = db::find("pay_rule_pack").filter("is_active", true).order_by("pack_id").limit(200);
         match country_code_for(input.company.as_deref())? {
-            Some(code) => db::find("pay_rule_pack").filter("country", code.as_str()).filter("is_active", true).order_by("pack_id").limit(200).all(),
-            None => Ok(Vec::new()),
+            // Packs keep the ISO code in lower case (`gm`); companies' countries come upper case.
+            Some(code) => active.filter("country", code.to_lowercase().as_str()).all(),
+            None => active.all(),
         }
     }
 

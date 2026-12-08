@@ -8,7 +8,7 @@
       <field name="components" label="Components" fieldType="many2many" source="list_pay_components" optionLabel="code" entity="components" required="true" colspan="2" help="Pick them in the order their formulas need: basic pay first, then what reads it."/>
     </group>
     <group title="Tax or contribution rule" cols="2">
-      <field name="rule" label="Rule" fieldType="many2one" source="list_tax_rules" optionLabel="pack_id" entity="rules" help="A rule shipped with payroll or imported, such as gm.paye.2025_r2. Leave empty for components only."/>
+      <field name="rule" label="Rule" fieldType="many2one" source="org_rule_packs" optionLabel="pack_id" entity="rules" help="The rules of this company's country (every rule while the company has no country), such as gm.paye.2025_r2. Leave empty for components only."/>
       <field name="method" label="How it is worked out" fieldType="many2one" source="list_rule_pack_choices" depends="rule" entity="choices" help="The ways this rule offers, such as the authority's printed table or the exact formula. Empty takes the rule's default."/>
       <field name="base" label="Charged on" fieldType="selection" options="Gross pay, Taxable earnings, Custom formula" help="Gross pay is every earning. Taxable earnings leaves out components marked not taxable. Check what the law allows: Gambia's PAYE, for one, allows no deductions."/>
       <field name="base_formula" label="Custom formula" help="Only for Custom formula, such as basic or total(&quot;earning&quot;) - sshfc."/>

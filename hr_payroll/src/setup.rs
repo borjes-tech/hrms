@@ -5,7 +5,7 @@ use aether_sdk::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-use sp_engine::{Compiled, Kind, RulePack, Structure};
+use sp_engine::{Compiled, Kind, PackChecks, RulePack, Structure};
 
 use crate::common::{id_of, require, require_admin, require_clerk, require_payroll_staff, text, Record};
 use crate::rules::{assignments_overlap, FIXED_FOR_A_RUN, RESERVED_INPUTS};
@@ -132,8 +132,9 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
     let mut used = Vec::new();
     for usage in &input.packs {
         let record = db::find::<Record>("pay_rule_pack").filter("pack_id", usage.pack.as_str()).filter("is_active", true).first()?.ok_or_else(|| Error::msg(format!("there is no rule pack `{}`", usage.pack)))?;
-        let (description, chosen) = crate::choices::choose(&record["description"], &usage.options)?;
-        let pack = RulePack::parse(&description.to_string(), text(&record, "expression").unwrap_or_default()).map_err(Error::msg)?;
+        let pack = RulePack::parse(&record["description"].to_string(), text(&record, "expression").unwrap_or_default()).map_err(|e| Error::msg(e.to_string()))?;
+        let chosen = pack.choices(&usage.options).map_err(|e| Error::msg(e.to_string()))?;
+        let pack = pack.choose(&usage.options).map_err(|e| Error::msg(e.to_string()))?;
         if pack.info.currency != structure.currency {
             return Err(Error::msg(format!("the rule pack `{}` is in {}, the structure in {}", usage.pack, pack.info.currency, structure.currency)));
         }
@@ -143,14 +144,16 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
             "employer" => Kind::Employer,
             _ => return Err(Error::msg("a rule pack's component is a deduction, an earning or an employer cost")),
         };
-        let (constants, mut component) = pack.as_component(&usage.id, &usage.label, kind, &usage.arguments).map_err(Error::msg)?;
+        let (constants, mut component) = pack
+            .as_component(&usage.id, &usage.label, kind, &usage.arguments, &PackChecks::new().allow_unverified().any_date())
+            .map_err(|e| Error::msg(e.to_string()))?;
         component.tags = usage.tags.clone();
         structure.constants.extend(constants);
         structure.components.push(component);
         used.push(json!({ "pack": usage.pack, "hash": record["hash"], "verified": record["verified"], "options": chosen }));
     }
     // Payslips keep two digits, so a structure that rounds to anything else cannot be stored faithfully.
-    if structure.rounding.digits != 2 || structure.components.iter().any(|c| c.round.is_some_and(|r| r.digits != 2)) {
+    if structure.rounding.digits() != 2 || structure.components.iter().any(|c| c.round.is_some_and(|r| r.digits() != 2)) {
         return Err(Error::msg("every amount is rounded to two digits: a structure that rounds otherwise cannot be stored on a payslip"));
     }
     let definition = serde_json::to_value(&structure).map_err(|e| Error::msg(e.to_string()))?;
@@ -194,8 +197,8 @@ pub(crate) fn store_pack(description_json: Value, expression: String) -> Result<
     };
     let input = ImportPack { description: description_json, expression };
     let description = input.description.to_string();
-    let pack = RulePack::parse(&description, &input.expression).map_err(Error::msg)?;
-    let results = crate::choices::run_tests(&input.description, &input.expression)?;
+    let pack = RulePack::parse(&description, &input.expression).map_err(|e| Error::msg(e.to_string()))?;
+    let results = pack.run_tests();
     if results.is_empty() {
         return Err(Error::msg("a rule pack comes with tests"));
     }

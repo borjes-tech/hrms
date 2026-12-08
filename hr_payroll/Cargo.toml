@@ -12,7 +12,8 @@ aether-sdk = { git = "https://github.com/Dawdaborje/aether_sdk_rs" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-sp_engine = { git = "https://github.com/Dawdaborje/swift_payroll_engine", branch = "main", default-features = false, features = ["exact-json"] }
+# Published as `swift_payroll_core`; kept under its old name. Same revision as enterprise/facets/payroll, which promises the same numbers.
+sp_engine = { package = "swift_payroll_core", git = "https://github.com/Dawdaborje/swift_payroll_engine", branch = "main", default-features = false, features = ["exact-json"] }
 
 [features]
 probe = []

@@ -37,7 +37,7 @@ fn explain(input: Id) -> Result<Value> {
     // `loan_lines` is the record of which loans were repaid, not an input of the structure.
     let variables: BTreeMap<String, Value> = stored_inputs.iter().filter(|(k, _)| k.as_str() != "loan_lines").map(|(k, v)| (k.clone(), v.clone())).collect();
     let again = compiled
-        .run(&PayInput { employee_id: text(&slip, "employee").unwrap_or_default().to_string(), variables: variables.clone() }, true)
+        .run_explained(&PayInput::new(text(&slip, "employee").unwrap_or_default(), variables.clone()))
         .map_err(|e| Error::msg(e.to_string()))?;
     let net_again = money(&again.net.to_string())?.to_string();
     let net_stored = match slip.get("net") {
@@ -51,12 +51,7 @@ fn explain(input: Id) -> Result<Value> {
         .iter()
         .filter(|l| l.applied || l.explain.is_some())
         .map(|l| {
-            let kind = match l.kind {
-                sp_engine::Kind::Earning => "earning",
-                sp_engine::Kind::Deduction => "deduction",
-                sp_engine::Kind::Employer => "employer",
-                sp_engine::Kind::Info => "info",
-            };
+            let kind = l.kind.tag();
             let (formula, reads) = match &l.explain {
                 Some(e) => (e.source.clone(), e.reads.clone()),
                 None => (String::new(), Vec::new()),

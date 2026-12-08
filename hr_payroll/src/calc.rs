@@ -304,7 +304,7 @@ pub fn calculate(structures: &BTreeMap<String, Record>, pending: Vec<Pending>) -
             let definition: Structure = serde_json::from_value(definition_of(&person.structure, &structures[&person.structure])?).map_err(|e| Error::msg(format!("structure {}: {e}", person.structure)))?;
             compiled.insert(person.structure.clone(), Compiled::new(&definition).map_err(|e| Error::msg(format!("structure {}: {e}", person.structure)))?);
         }
-        let input = PayInput { employee_id: person.id.clone(), variables: std::mem::take(&mut person.variables) };
+        let input = PayInput::new(person.id.clone(), std::mem::take(&mut person.variables));
         *outcome = Some(match compiled[&person.structure].calculate_amounts(&input) {
             Err(error) => Outcome::Failed(error.to_string()),
             Ok(calc) => {

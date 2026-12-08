@@ -121,8 +121,7 @@ mod tests {
         let files = unzip_stored(BUNDLE)?;
         for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
             let description = &files[&format!("{}.json", name.trim_end_matches(".sfl"))];
-            let parsed: Value = serde_json::from_str(description).map_err(|e| Error::msg(e.to_string()))?;
-            let results = crate::choices::run_tests(&parsed, expression)?;
+            let results = sp_engine::RulePack::parse(description, expression).map_err(|e| Error::msg(e.to_string()))?.run_tests();
             assert!(!results.is_empty(), "{name} has no tests");
             for (test, outcome) in results {
                 assert!(outcome.is_ok(), "{name} / {test}: {outcome:?}");

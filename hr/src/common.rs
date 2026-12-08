@@ -97,3 +97,45 @@ mod code_tests {
         assert_eq!(code_from("€€€"), "item");
     }
 }
+
+/// One row of a file imported into a model, as the kernel's importer sends it to the model's
+/// `import` function (see the model file's `import` and the kernel's import documentation).
+#[derive(Deserialize)]
+pub struct ImportRow {
+    /// The row's values by field name; links are already record ids.
+    pub data: Record,
+    /// The record the row matched by the import's key, when it updates.
+    #[serde(default)]
+    pub existing: Option<Record>,
+    /// Check the row and keep nothing: the kernel takes every write back.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// The record an import created, to take back when the import is undone.
+#[derive(Deserialize)]
+pub struct ImportUndo {
+    pub id: String,
+}
+
+impl ImportRow {
+    /// A new record goes through `create`, the same as the New form; a matched one through
+    /// `change`, the same as the edit form, which takes `{ id, ...fields }`.
+    pub fn create_or_change<C: serde::de::DeserializeOwned>(
+        self,
+        create: impl FnOnce(Record) -> Result<Record>,
+        change: impl FnOnce(C) -> Result<Record>,
+    ) -> Result<Record> {
+        let Some(existing) = &self.existing else {
+            return create(self.data);
+        };
+        let mut input = self.data;
+        input["id"] = json!(id_of(existing)?);
+        change(form(input)?)
+    }
+}
+
+/// A form's input read from a record, with the form's own words when a field does not fit.
+pub fn form<T: serde::de::DeserializeOwned>(input: Record) -> Result<T> {
+    serde_json::from_value(input).map_err(|error| Error::msg(format!("the row does not fit: {error}")))
+}

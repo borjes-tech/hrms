@@ -5,7 +5,7 @@ use aether_sdk::dates::{age_on, check_order, format_date, parse_date, parse_opti
 use aether_sdk::db::{Filter, Walk};
 use aether_sdk::prelude::*;
 
-use crate::common::{explain, id_of, pick, require, text, today, Record};
+use crate::common::{explain, form, id_of, pick, require, text, today, ImportRow, ImportUndo, Record};
 use crate::employment;
 use crate::numbering::{self, NumberContext};
 use crate::rules::status;
@@ -242,13 +242,49 @@ fn check_image(fields: &Record) -> Result<()> {
     Ok(())
 }
 
-fn hire(input: Hire) -> Result<Record> {
-    let (party_id, party) = create_party_for_hire(&input)?;
+/// What a hire checks before anything is written: the name, the company and department, the photo,
+/// the dates and the phone's country. An import's dry run stops here.
+fn check_hire(input: &Hire) -> Result<()> {
+    person_name(input)?;
     if let Some(company) = text(&input.fields, "company") {
         require("company", company, "company")?;
     }
     crate::department::check_same_company(text(&input.fields, "company"), text(&input.fields, "department"))?;
     check_image(&input.fields)?;
+    let start = match text(&input.fields, "hire_date") {
+        Some(date) => parse_date(date)?,
+        None => parse_date(&today()?)?,
+    };
+    let probation_end = match text(&input.fields, "probation_end") {
+        Some(end) => parse_optional(Some(end))?,
+        None => crate::settings::default_probation_end(&format_date(start))?.as_deref().map(parse_date).transpose()?,
+    };
+    check_dates(Some(start), probation_end, parse_optional(text(&input.fields, "date_of_birth"))?)?;
+    if let Some(country) = text(&input.fields, "work_phone_country").map(str::trim).filter(|s| !s.is_empty()) {
+        let _: Record = plugins::call("country", "get_country", &json!({ "id": country }))
+            .map_err(|_| Error::msg("there is no such country"))?;
+    }
+    Ok(())
+}
+
+fn unhire(id: &str) -> Result<Record> {
+    let employee = require("employee", id, "employee")?;
+    let employee_id = id_of(&employee)?.to_string();
+    for model in ["employment", "employee_private"] {
+        for row in db::find::<Record>(model).filter("employee", employee_id.as_str()).all()? {
+            db::delete::<Record>(model, id_of(&row)?)?;
+        }
+    }
+    db::delete::<Record>("employee", &employee_id)?;
+    if let Some(party) = text(&employee, "party") {
+        let _: Value = plugins::call("party", "archive", &json!({ "id": party }))?;
+    }
+    Ok(employee)
+}
+
+fn hire(input: Hire) -> Result<Record> {
+    check_hire(&input)?;
+    let (party_id, party) = create_party_for_hire(&input)?;
 
     let start = match text(&input.fields, "hire_date") {
         Some(date) => format_date(parse_date(date)?),
@@ -805,6 +841,34 @@ handler! {
     /// The employee's own record (contact, probation). Placement and pay change through employment.
     fn update_employee(input: Change) -> Record {
         change(input)
+    }
+
+    /// A row of a file imported as employees. A new person is hired, as the hire form does it (the
+    /// directory person, the number, the first terms and pay, the private details); a matched
+    /// employee is changed as the edit form changes them (placement and pay as terms from today).
+    /// A dry run checks a new hire without writing, since every later step needs the records before it.
+    fn import_employee(input: ImportRow) -> Record {
+        let mut input = input;
+        // The hire form's `email` is the work email, and the directory contact when no other is given.
+        if input.existing.is_none() && input.data.get("email").is_none() {
+            if let Some(work) = input.data.get("work_email").cloned() {
+                input.data["email"] = work;
+            }
+        }
+        if input.existing.is_none() && input.dry_run {
+            let mut preview = input.data.clone();
+            let hire: Hire = form(input.data)?;
+            check_hire(&hire)?;
+            preview["display_name"] = json!(person_name(&hire)?);
+            return Ok(preview);
+        }
+        input.create_or_change(|data| hire(form(data)?), change)
+    }
+
+    /// Take back a hire an import made, as a hire that fails half-way is taken back: the terms, the
+    /// private details and the employee are removed and the directory person is archived.
+    fn undo_import_employee(input: ImportUndo) -> Record {
+        unhire(&input.id)
     }
 
     /// Change the status: leave, suspension, resignation, termination, retirement.

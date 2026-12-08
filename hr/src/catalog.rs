@@ -2,7 +2,7 @@
 
 use aether_sdk::prelude::*;
 
-use crate::common::{explain, id_of, require, text, Record};
+use crate::common::{explain, form, id_of, require, text, ImportRow, Record};
 
 #[derive(Deserialize)]
 struct Id {
@@ -231,6 +231,11 @@ handler! {
 
     fn update_work_location(input: LocationChange) -> Record {
         edit_location(input)
+    }
+
+    /// A row of a file imported as work locations: the same checks as the New and edit forms.
+    fn import_work_location(input: ImportRow) -> Record {
+        input.create_or_change(|data| new_location(form(data)?), edit_location)
     }
 
     fn get_work_location(input: Id) -> Option<Record> {

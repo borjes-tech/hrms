@@ -22,6 +22,8 @@
 | **Private by design** | Sensitive personal data is split from the employee record. Grievances are confidential, with investigators checked for conflicts of interest. |
 | **Modular** | Each plugin has its own data, roles and design doc. Turn on recruitment without payroll, or payroll without loans. |
 
+Several companies in one organization: each keeps its own data. See [the multi-company standard](../../docs/MULTI_COMPANY.md).
+
 ## What it covers
 
 **People and organisation**

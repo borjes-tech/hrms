@@ -10,7 +10,7 @@ use aether_sdk::dates::{check_order, format_date, overlaps, parse_date, parse_op
 use aether_sdk::db::{Filter, Walk};
 use aether_sdk::prelude::*;
 
-use crate::common::{explain, id_of, is_off, pick, require, text, today, Record};
+use crate::common::{explain, form, id_of, is_off, pick, require, text, today, ImportRow, ImportUndo, Record};
 use crate::rules::status;
 
 /// The fields of the terms themselves (not who or when).
@@ -39,6 +39,19 @@ struct Change {
     id: String,
     #[serde(flatten)]
     terms: Record,
+}
+
+#[derive(Deserialize, Default)]
+struct ListIn {
+    #[serde(default)]
+    limit: Option<u32>,
+    #[serde(default)]
+    offset: Option<u32>,
+    #[serde(default)]
+    order: Option<String>,
+    /// Kernel filter JSON from the faceted search bar.
+    #[serde(default)]
+    filter: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -703,6 +716,30 @@ handler! {
 
     fn remove_employment(input: Id) -> Record {
         remove(input)
+    }
+
+    /// Every employee's terms, newest first, for the Employment terms list (and its Import).
+    fn list_employments(input: ListIn) -> Value {
+        let order = input.order.as_deref().filter(|s| !s.is_empty()).unwrap_or("-date_from");
+        let limit = input.limit.unwrap_or(50).min(500);
+        let filter = input.filter.map_or_else(aether_sdk::db::Filter::all, aether_sdk::db::Filter::from_json);
+        let total = db::count("employment", filter.clone())?;
+        let mut find = db::find::<Record>("employment").matching(filter).order_by(order).limit(limit);
+        if let Some(offset) = input.offset {
+            find = find.offset(offset);
+        }
+        Ok(json!({ "rows": find.all()?, "total": total }))
+    }
+
+    /// A row of a file imported as employment terms (a pay rise, a transfer, from a day): new terms
+    /// for the employee, or a change to the terms the row matched, with the same checks as the forms.
+    fn import_employment(input: ImportRow) -> Record {
+        input.create_or_change(|data| add(form(data)?), change)
+    }
+
+    /// Take back terms an import added.
+    fn undo_import_employment(input: ImportUndo) -> Record {
+        remove(Id { id: input.id })
     }
 
     fn employment_history(input: ForEmployee) -> Vec<Record> {

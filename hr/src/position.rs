@@ -4,7 +4,7 @@ use aether_sdk::db::{Filter, Walk};
 use aether_sdk::prelude::*;
 use crate::rules::status;
 
-use crate::common::{explain, id_of, pick, require, text, Record};
+use crate::common::{explain, id_of, pick, require, text, ImportRow, Record};
 
 const EDITABLE: &[&str] = &["name", "code", "job", "department", "parent", "headcount", "status", "grade", "notes", "base_wage", "currency"];
 
@@ -376,6 +376,37 @@ fn possible_parents(input: ParentSearch) -> Result<Value> {
     Ok(json!({ "rows": rows, "total": total }))
 }
 
+fn new_job(input: Record) -> Result<Record> {
+    if text(&input, "name").is_none() {
+        return Err(Error::msg("a job needs a name"));
+    }
+    let mut input = input;
+    let code = crate::common::new_code("job", text(&input, "code"), text(&input, "name").unwrap_or_default())?;
+    input["code"] = json!(code);
+    let data = crate::common::pick(&input, JOB_FIELDS);
+    check_job(&data, None)?;
+    explain(db::create("job", &data), "could not create the job")
+}
+
+fn change_job(input: Change) -> Result<Record> {
+    let mut data = crate::common::pick(&input.fields, JOB_FIELDS);
+    check_job(&data, Some(&input.id))?;
+    crate::common::follow_name("job", &input.id, &mut data)?;
+    // A new default grade must not break a reporting line that holds today.
+    if let Some(grade) = data.get("grade") {
+        let before = db::get::<Record>("job", &input.id)?;
+        let old = before.as_ref().and_then(|j| text(j, "grade")).unwrap_or_default();
+        let new = grade.as_str().unwrap_or_default();
+        if old != new {
+            crate::rank::check_job_grade(&input.id, Some(new))?;
+        }
+    }
+    if data.get("name").is_some() && text(&data, "name").is_none() {
+        return Err(Error::msg("a job needs a name"));
+    }
+    explain(db::update::<Record>("job", &input.id, &data), "could not change the job")?.ok_or_else(|| Error::msg("there is no such job"))
+}
+
 handler! {
     fn list_possible_parents(input: ParentSearch) -> Value {
         possible_parents(input)
@@ -416,34 +447,21 @@ handler! {
     }
 
     fn create_job(input: Record) -> Record {
-        if text(&input, "name").is_none() {
-            return Err(Error::msg("a job needs a name"));
-        }
-        let mut input = input;
-        let code = crate::common::new_code("job", text(&input, "code"), text(&input, "name").unwrap_or_default())?;
-        input["code"] = json!(code);
-        let data = crate::common::pick(&input, JOB_FIELDS);
-        check_job(&data, None)?;
-        explain(db::create("job", &data), "could not create the job")
+        new_job(input)
     }
 
     fn update_job(input: Change) -> Record {
-        let mut data = crate::common::pick(&input.fields, JOB_FIELDS);
-        check_job(&data, Some(&input.id))?;
-        crate::common::follow_name("job", &input.id, &mut data)?;
-        // A new default grade must not break a reporting line that holds today.
-        if let Some(grade) = data.get("grade") {
-            let before = db::get::<Record>("job", &input.id)?;
-            let old = before.as_ref().and_then(|j| text(j, "grade")).unwrap_or_default();
-            let new = grade.as_str().unwrap_or_default();
-            if old != new {
-                crate::rank::check_job_grade(&input.id, Some(new))?;
-            }
-        }
-        if data.get("name").is_some() && text(&data, "name").is_none() {
-            return Err(Error::msg("a job needs a name"));
-        }
-        explain(db::update::<Record>("job", &input.id, &data), "could not change the job")?.ok_or_else(|| Error::msg("there is no such job"))
+        change_job(input)
+    }
+
+    /// A row of a file imported as jobs: the same checks as the New and edit forms.
+    fn import_job(input: ImportRow) -> Record {
+        input.create_or_change(new_job, change_job)
+    }
+
+    /// A row of a file imported as positions: the same checks as the New and edit forms.
+    fn import_position(input: ImportRow) -> Record {
+        input.create_or_change(new_position, change_position)
     }
 
     fn get_job(input: Id) -> Option<Record> {

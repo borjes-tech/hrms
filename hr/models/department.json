@@ -95,5 +95,8 @@
       "manager",
       "is_active"
     ]
+  },
+  "import": {
+    "function": "import_department"
   }
 }

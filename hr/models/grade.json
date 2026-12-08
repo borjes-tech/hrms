@@ -60,5 +60,11 @@
       "rank",
       "is_active"
     ]
+  },
+  "import": {
+    "function": "import_grade",
+    "fills": [
+      "code"
+    ]
   }
 }

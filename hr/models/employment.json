@@ -289,5 +289,9 @@
       "department",
       "state"
     ]
+  },
+  "import": {
+    "function": "import_employment",
+    "undo": "undo_import_employment"
   }
 }

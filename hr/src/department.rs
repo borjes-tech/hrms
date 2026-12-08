@@ -6,7 +6,7 @@ use aether_sdk::db::{Figure, Filter, Walk};
 use aether_sdk::prelude::*;
 use crate::rules::status;
 
-use crate::common::{explain, id_of, pick, require, text, Record};
+use crate::common::{explain, id_of, pick, require, text, ImportRow, Record};
 
 const EDITABLE: &[&str] = &["name", "code", "company", "parent", "manager", "cost_center", "description", "is_active"];
 
@@ -182,6 +182,11 @@ handler! {
 
     fn update_department(input: Change) -> Record {
         change_department(input)
+    }
+
+    /// A row of a file imported as departments: the same checks as the New and edit forms.
+    fn import_department(input: ImportRow) -> Record {
+        input.create_or_change(new_department, change_department)
     }
 
     fn close_department(input: Id) -> Record {

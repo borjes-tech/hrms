@@ -342,5 +342,256 @@
       "job",
       "status"
     ]
+  },
+  "import": {
+    "function": "import_employee",
+    "undo": "undo_import_employee",
+    "fills": [
+      "party",
+      "employee_no"
+    ],
+    "fields": [
+      {
+        "name": "first_name",
+        "label": "%first_name%",
+        "type": "string",
+        "max_length": 80,
+        "required": true
+      },
+      {
+        "name": "middle_name",
+        "label": "%middle_name%",
+        "type": "string",
+        "max_length": 80
+      },
+      {
+        "name": "last_name",
+        "label": "%last_name%",
+        "type": "string",
+        "max_length": 80,
+        "required": true
+      },
+      {
+        "name": "contact_email",
+        "label": "%contact_email%",
+        "type": "string",
+        "max_length": 254,
+        "help": "The person's own address for the directory; the work email is used when empty."
+      },
+      {
+        "name": "phone",
+        "label": "%phone%",
+        "type": "string",
+        "max_length": 40
+      },
+      {
+        "name": "grade",
+        "label": "%grade%",
+        "type": "string",
+        "max_length": 20
+      },
+      {
+        "name": "wage",
+        "label": "%wage%",
+        "type": "decimal",
+        "scale": 2
+      },
+      {
+        "name": "currency",
+        "label": "%currency%",
+        "type": "link",
+        "target": "currency.currency",
+        "target_id": "mdl_khholv2eis"
+      },
+      {
+        "name": "pay_frequency",
+        "label": "%pay_frequency%",
+        "type": "select",
+        "options": [
+          {
+            "id": "opt_naegl3syfv",
+            "value": "monthly",
+            "label": "%monthly%"
+          },
+          {
+            "id": "opt_pgncw5vn5i",
+            "value": "biweekly",
+            "label": "%biweekly%"
+          },
+          {
+            "id": "opt_t4mrlbybvz",
+            "value": "weekly",
+            "label": "%weekly%"
+          },
+          {
+            "id": "opt_ckc62kq2yz",
+            "value": "hourly",
+            "label": "%hourly%"
+          },
+          {
+            "id": "opt_uek2htwysn",
+            "value": "annual",
+            "label": "%annual%"
+          }
+        ]
+      },
+      {
+        "name": "contract_start",
+        "label": "%contract_start%",
+        "type": "date"
+      },
+      {
+        "name": "contract_end",
+        "label": "%contract_end%",
+        "type": "date"
+      },
+      {
+        "name": "fixed_term",
+        "label": "%fixed_term%",
+        "type": "bool"
+      },
+      {
+        "name": "trial_end",
+        "label": "%trial_end%",
+        "type": "date"
+      },
+      {
+        "name": "legal_name",
+        "label": "%legal_name%",
+        "type": "string",
+        "max_length": 200
+      },
+      {
+        "name": "date_of_birth",
+        "label": "%date_of_birth%",
+        "type": "date"
+      },
+      {
+        "name": "place_of_birth",
+        "label": "%place_of_birth%",
+        "type": "string",
+        "max_length": 120
+      },
+      {
+        "name": "marital_status",
+        "label": "%marital_status%",
+        "type": "select",
+        "options": [
+          {
+            "id": "opt_xxgvrrzcla",
+            "value": "single",
+            "label": "%single%"
+          },
+          {
+            "id": "opt_vhxltedlxe",
+            "value": "married",
+            "label": "%married%"
+          },
+          {
+            "id": "opt_mwuai3tpifzjnuim635e",
+            "value": "partnered",
+            "label": "%partnered%"
+          },
+          {
+            "id": "opt_op2eqjw5jt",
+            "value": "divorced",
+            "label": "%divorced%"
+          },
+          {
+            "id": "opt_qt3lefgju4",
+            "value": "widowed",
+            "label": "%widowed%"
+          }
+        ]
+      },
+      {
+        "name": "nationality",
+        "label": "%nationality%",
+        "type": "link",
+        "target": "country.country",
+        "target_id": "mdl_dmwfn6k2au"
+      },
+      {
+        "name": "passport_no",
+        "label": "%passport_no%",
+        "type": "string",
+        "max_length": 40
+      },
+      {
+        "name": "passport_expiry",
+        "label": "%passport_expiry%",
+        "type": "date"
+      },
+      {
+        "name": "visa_no",
+        "label": "%visa_no%",
+        "type": "string",
+        "max_length": 40
+      },
+      {
+        "name": "work_permit_expiry",
+        "label": "%work_permit_expiry%",
+        "type": "date"
+      },
+      {
+        "name": "private_email",
+        "label": "%private_email%",
+        "type": "string",
+        "max_length": 254
+      },
+      {
+        "name": "private_phone",
+        "label": "%private_phone%",
+        "type": "string",
+        "max_length": 40
+      },
+      {
+        "name": "private_address",
+        "label": "%private_address%",
+        "type": "text"
+      },
+      {
+        "name": "emergency_name",
+        "label": "%emergency_name%",
+        "type": "string",
+        "max_length": 160
+      },
+      {
+        "name": "emergency_relation",
+        "label": "%emergency_relation%",
+        "type": "string",
+        "max_length": 60
+      },
+      {
+        "name": "emergency_phone",
+        "label": "%emergency_phone%",
+        "type": "string",
+        "max_length": 40
+      },
+      {
+        "name": "education_level",
+        "label": "%education_level%",
+        "type": "string",
+        "max_length": 80
+      },
+      {
+        "name": "study_field",
+        "label": "%study_field%",
+        "type": "string",
+        "max_length": 120
+      },
+      {
+        "name": "bank_account_no",
+        "label": "%bank_account_no%",
+        "type": "string",
+        "max_length": 60
+      },
+      {
+        "name": "bank_name",
+        "label": "%bank_name%",
+        "type": "string",
+        "max_length": 120
+      }
+    ]
   }
 }

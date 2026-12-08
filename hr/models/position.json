@@ -118,5 +118,8 @@
       "headcount",
       "status"
     ]
+  },
+  "import": {
+    "function": "import_position"
   }
 }

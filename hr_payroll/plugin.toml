@@ -117,6 +117,13 @@ function = "backfill_structure_outlines"
 help = "Give every salary structure its outline (input names and component kinds)"
 on_upgrade = true
 
+# What the MyAether app may call for an employee's own records; each runs as the signed-in person.
+# Only the amounts, never the lines or inputs a payslip was worked out from.
+[[nexus.operations]]
+name = "my_payslips"
+function = "my_payslips"
+result = ["id", "employee_name", "currency", "gross", "deductions", "net"]
+
 [[ai_tool]]
 name = "my_payslips"
 description = "The person's own payslips, newest first, with period and amounts"

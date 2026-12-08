@@ -31,6 +31,26 @@ access_models = [
 is_builtin = false
 wasm_file = "out/plugin.wasm"
 
+# What the MyAether app may call for an employee's own records; each runs as the signed-in person.
+[[nexus.operations]]
+name = "my_reports"
+function = "my_reports"
+result = ["id", "number", "purpose", "state", "claimed_total", "net_payable"]
+
+[[nexus.operations]]
+name = "new_report"
+function = "create_report"
+writes = true
+input = { purpose = "string" }
+result = ["id", "number", "state"]
+
+[[nexus.operations]]
+name = "send_report"
+function = "submit_report"
+writes = true
+input = { id = "string" }
+result = ["id", "state"]
+
 [[command]]
 name = "seed"
 function = "seed_expense_categories"

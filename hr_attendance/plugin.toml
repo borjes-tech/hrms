@@ -37,6 +37,20 @@ access_models = [
 is_builtin = false
 wasm_file = "out/plugin.wasm"
 
+# What the MyAether app may call for an employee's own records; each runs as the signed-in person.
+[[nexus.operations]]
+name = "my_days"
+function = "my_days"
+input = { from = "date", to = "date" }
+result = ["id", "work_date", "status", "first_in", "last_out", "worked_min", "late_min"]
+
+[[nexus.operations]]
+name = "punch_now"
+function = "punch"
+writes = true
+input = { direction = "string" }
+result = ["punch", "repeated"]
+
 [[command]]
 name = "seed"
 function = "seed_general_shift"

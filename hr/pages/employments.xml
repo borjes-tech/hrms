@@ -1,0 +1,17 @@
+<page route="/hr/employment" title="Employment terms" model="employment" menu_group="Employee" icon="briefcase" sort="15" roles="hr_user,hr_manager">
+  <view type="list" model="employment" source="list_employments" page_size="50" default_order="-date_from">
+    <filter field="state" label="State" options="planned,current,past"/>
+    <groupby field="employee" label="Employee"/>
+    <columns>
+      <column field="employee" label="Employee"/>
+      <column field="date_from" label="From" fieldType="date" sortable="true"/>
+      <column field="state" label="State" fieldType="badge"/>
+      <column field="department" label="Department"/>
+      <column field="job" label="Job"/>
+      <column field="employment_type" label="Type" fieldType="badge"/>
+      <column field="wage" label="Wage" fieldType="currency"/>
+      <column field="reason" label="Reason"/>
+    </columns>
+    <empty title="No employment terms yet" description="Terms are added when someone is hired and when their pay or placement changes. Import a file of pay changes with Import."/>
+  </view>
+</page>

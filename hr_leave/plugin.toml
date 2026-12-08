@@ -40,6 +40,43 @@ help = "Create the usual leave types: annual, sick and unpaid (idempotent)"
 on_install = true
 on_upgrade = true
 
+# What the MyAether app may call for an employee's own leave. Each runs as the signed-in person, so the plugin's own checks
+# apply. `employee` is not an input: the app can only act for the person who is signed in.
+[[nexus.operations]]
+name = "my_leave"
+function = "my_leave_requests"
+result = ["id", "reference", "leave_type", "start_date", "end_date", "days", "state"]
+
+[[nexus.operations]]
+name = "my_balances"
+function = "assistant_leave_balances"
+result = ["leave_type", "name", "allocated", "spent", "pending", "available", "expiring_soon"]
+
+[[nexus.operations]]
+name = "leave_types"
+function = "list_leave_types"
+result = ["id", "name"]
+
+[[nexus.operations]]
+name = "preview_leave"
+function = "preview_leave_days"
+input = { leave_type = "string", start_date = "date", end_date = "date", half_day = "string" }
+result = ["days", "start_date", "end_date"]
+
+[[nexus.operations]]
+name = "ask_for_leave"
+function = "request_leave"
+writes = true
+input = { leave_type = "string", start_date = "date", end_date = "date", half_day = "string", reason = "text" }
+result = ["id", "reference", "state"]
+
+[[nexus.operations]]
+name = "cancel_my_leave"
+function = "cancel_leave"
+writes = true
+input = { id = "string" }
+result = ["id", "state"]
+
 [[ai_tool]]
 name = "leave_balances"
 description = "The person's own leave balance for each leave type: allocated, spent, pending, available and expiring soon"

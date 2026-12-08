@@ -4,7 +4,7 @@
 use aether_sdk::decimal::Decimal;
 use aether_sdk::prelude::*;
 
-use crate::common::{explain, pick, require, text, Record};
+use crate::common::{explain, pick, require, text, ImportRow, Record};
 
 const FIELDS: &[&str] = &["code", "name", "rank", "min_wage", "max_wage", "is_active"];
 
@@ -123,6 +123,11 @@ handler! {
 
     fn update_grade(input: Change) -> Record {
         change_grade(input)
+    }
+
+    /// A row of a file imported as grades: the same checks as the New and edit forms.
+    fn import_grade(input: ImportRow) -> Record {
+        input.create_or_change(new_grade, change_grade)
     }
 
     fn get_grade(input: Id) -> Option<Record> {

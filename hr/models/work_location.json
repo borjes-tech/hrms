@@ -75,5 +75,8 @@
       "kind",
       "company"
     ]
+  },
+  "import": {
+    "function": "import_work_location"
   }
 }

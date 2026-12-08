@@ -162,5 +162,9 @@
   "rank_strict": "Strictly above",
   "rank_equal_ok": "Above or equal",
   "partnered": "Partnered",
-  "minimum_working_age": "Minimum working age"
+  "minimum_working_age": "Minimum working age",
+  "first_name": "First name",
+  "middle_name": "Middle name",
+  "last_name": "Last name",
+  "contact_email": "Personal email"
 }

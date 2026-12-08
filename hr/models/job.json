@@ -67,5 +67,8 @@
       "code",
       "department"
     ]
+  },
+  "import": {
+    "function": "import_job"
   }
 }

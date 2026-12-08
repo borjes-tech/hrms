@@ -1,5 +1,5 @@
 <page route="/hr/config/payroll/structures" title="Salary structures" model="pay_structure" menu_group="Payroll" icon="layers" sort="15" roles="hr_payroll.payroll_admin,hr_payroll.payroll_clerk">
-  <view type="list" model="pay_structure" source="list_structures" open="/hr/config/payroll/structures/{id}">
+  <view type="list" model="pay_structure" source="list_structures" open="/hr/config/payroll/structures/{id}" create="/hr/config/payroll/structures/new" create_label="New">
     <search/>
     <columns>
       <column field="code" label="Code"/>

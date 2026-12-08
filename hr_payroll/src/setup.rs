@@ -24,19 +24,19 @@ pub(crate) struct NewStructure {
 #[derive(Deserialize)]
 pub(crate) struct PackUse {
     /// The pack's id, such as `gm.paye.2025`: one edition, so a payslip can be reproduced.
-    pack: String,
+    pub(crate) pack: String,
     /// The component's id and label in the structure.
-    id: String,
-    label: String,
+    pub(crate) id: String,
+    pub(crate) label: String,
     /// `deduction`, `earning` or `employer`.
-    kind: String,
+    pub(crate) kind: String,
     /// For each input of the pack, a formula of the structure that gives it (`taxable`, `total("pensionable")`).
-    arguments: BTreeMap<String, String>,
+    pub(crate) arguments: BTreeMap<String, String>,
     #[serde(default)]
-    tags: Vec<String>,
+    pub(crate) tags: Vec<String>,
     /// For each option the pack offers (`method`: `formula` or `table`, say), the choice; the rest take the default.
     #[serde(default)]
-    options: BTreeMap<String, String>,
+    pub(crate) options: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]

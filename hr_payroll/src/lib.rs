@@ -15,3 +15,4 @@ mod run;
 mod seed;
 mod setup;
 mod simulate;
+mod structure_form;

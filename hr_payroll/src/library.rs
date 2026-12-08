@@ -265,7 +265,7 @@ fn engine_component(row: &Record) -> Result<(Value, Vec<String>)> {
 }
 
 #[derive(Deserialize)]
-struct SlabUse {
+pub(crate) struct SlabUse {
     /// The constant name formulas read: `bracket(taxable * periods_per_year, <constant>)`.
     constant: String,
     /// The slab's code; the edition in force on `on` (default today) is used.
@@ -275,24 +275,27 @@ struct SlabUse {
 }
 
 #[derive(Deserialize)]
-struct Compose {
-    code: String,
-    version: String,
-    name: String,
-    currency: String,
+pub(crate) struct Compose {
+    pub(crate) code: String,
+    pub(crate) version: String,
+    pub(crate) name: String,
+    pub(crate) currency: String,
     /// Component codes, in the order their formulas need.
-    components: Vec<String>,
+    pub(crate) components: Vec<String>,
     #[serde(default)]
-    slabs: Vec<SlabUse>,
+    pub(crate) slabs: Vec<SlabUse>,
     #[serde(default)]
-    negative_net: Option<String>,
+    pub(crate) negative_net: Option<String>,
     #[serde(default)]
-    extra_inputs: Vec<String>,
+    pub(crate) extra_inputs: Vec<String>,
+    /// Rule packs (tax, social security) as components after the library ones, with the options they use.
+    #[serde(default)]
+    pub(crate) packs: Vec<crate::setup::PackUse>,
 }
 
 const RESERVED_WITH_DEFAULT: &[(&str, i64)] = &[("unpaid_leave_days", 0), ("overtime_hours", 0), ("exemptions_annual", 0), ("other_income_annual", 0), ("loan_deduction", 0)];
 
-fn compose(input: Compose) -> Result<Record> {
+pub(crate) fn compose(input: Compose) -> Result<Record> {
     require_admin()?;
     if input.components.is_empty() {
         return Err(Error::msg("pick at least one component"));
@@ -349,7 +352,7 @@ fn compose(input: Compose) -> Result<Record> {
     if let Some(neg) = input.negative_net {
         definition["negative_net"] = json!(neg);
     }
-    new_structure(NewStructure { code: input.code, version: input.version, name: input.name, definition, packs: Vec::new() })
+    new_structure(NewStructure { code: input.code, version: input.version, name: input.name, definition, packs: input.packs })
 }
 
 fn slab_in_force(code: &str, on: NaiveDate) -> Result<Record> {

@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/contracts" title="Contracts ending" icon="calendar-clock" sort="15" roles="hr_user,hr_manager">
+  <view type="list" source="report_contracts_ending" page_size="50">
+    <columns>
+      <column field="employee" label="Employee" fieldType="link" modelTarget="employee"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="job" label="Job" fieldType="link" modelTarget="job"/>
+      <column field="employment_type" label="Type" fieldType="badge"/>
+      <column field="contract_end" label="Contract ends" fieldType="date"/>
+    </columns>
+    <empty title="Nothing to show" description="No contract ends in the next 90 days."/>
+  </view>
+</page>

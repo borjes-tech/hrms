@@ -1,0 +1,1 @@
+<page route="/hr/reports" title="Reports" menu_group_icon="chart-column" icon="chart-column" sort="0" roles="hr.hr_user,hr.hr_manager,hr_insurance.ins_admin,hr_insurance.ins_reviewer"/>

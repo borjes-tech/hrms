@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/claims-provider" title="Claims by provider" icon="hospital" sort="83" roles="ins_admin,ins_reviewer">
+  <view type="list" source="insurance_claims_by_provider" page_size="50">
+    <columns>
+      <column field="provider" label="Provider" fieldType="link" modelTarget="ins_provider"/>
+      <column field="currency" label="Currency"/>
+      <column field="claims" label="Claims"/>
+      <column field="claimed" label="Claimed"/>
+      <column field="approved" label="Approved"/>
+    </columns>
+    <empty title="Nothing to show" description="No approved claims yet."/>
+  </view>
+</page>

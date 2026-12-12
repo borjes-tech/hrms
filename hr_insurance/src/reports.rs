@@ -138,7 +138,63 @@ fn premium_utilisation() -> Result<Vec<Value>> {
     Ok(out)
 }
 
+/// Approved and paid claims per provider and currency.
+fn claims_by_provider() -> Result<Vec<Value>> {
+    let mut sums: std::collections::BTreeMap<(String, String), (i64, Decimal, Decimal)> = std::collections::BTreeMap::new();
+    for c in db::find::<Record>("ins_claim").limit(20_000).all()? {
+        if !matches!(text(&c, "state"), Some("approved" | "paid")) {
+            continue;
+        }
+        let key = (text(&c, "provider").unwrap_or_default().to_string(), text(&c, "currency").unwrap_or("?").to_string());
+        let s = sums.entry(key).or_insert_with(|| (0, Decimal::zero(2), Decimal::zero(2)));
+        s.0 += 1;
+        s.1 = s.1 + decimal_of(&c, "claimed_amount", 2)?;
+        s.2 = s.2 + decimal_of(&c, "approved_amount", 2)?;
+    }
+    Ok(sums.into_iter().map(|((provider, currency), (claims, claimed, approved))| json!({ "provider": provider, "currency": currency, "claims": claims, "claimed": claimed, "approved": approved })).collect())
+}
+
+/// People still working here with no active enrolment.
+fn uncovered_staff() -> Result<Vec<Record>> {
+    let key = |v: &str| v.rsplit(':').next().unwrap_or(v).to_string();
+    let covered: std::collections::BTreeSet<String> = db::find::<Record>("ins_enrolment")
+        .filter("state", "active")
+        .limit(20_000)
+        .all()?
+        .iter()
+        .filter_map(|e| text(e, "employee").map(key))
+        .collect();
+    let mut out = Vec::new();
+    // `find_employees` hands out at most 500 at a time.
+    for page in 0..40 {
+        let people: Vec<Record> = plugins::call("hr", "find_employees", &json!({ "limit": 500, "offset": page * 500 }))?;
+        let last = people.len() < 500;
+        out.extend(people.into_iter().filter(|p| {
+            matches!(text(p, "status"), Some("active" | "probation" | "on_leave" | "suspended")) && !text(p, "id").is_some_and(|id| covered.contains(&key(id)))
+        }));
+        if last {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 handler! {
+    fn insurance_claims_by_provider(_: Empty) -> Vec<Value> {
+        require_staff()?;
+        claims_by_provider()
+    }
+
+    fn insurance_unpaid_premiums(_: Empty) -> Vec<Record> {
+        require_staff()?;
+        db::find("ins_premium").filter("state", "scheduled").order_by("period_start").limit(1000).all()
+    }
+
+    fn insurance_uncovered_staff(_: Empty) -> Vec<Record> {
+        require_staff()?;
+        uncovered_staff()
+    }
+
     fn insurance_dashboard(_: Empty) -> Value {
         require_staff()?;
         dashboard()

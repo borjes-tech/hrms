@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/uncovered" title="Staff without cover" icon="shield-off" sort="85" roles="ins_admin,ins_reviewer">
+  <view type="list" source="insurance_uncovered_staff" page_size="50">
+    <columns>
+      <column field="employee_no" label="No."/>
+      <column field="display_name" label="Name"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="hr.department"/>
+      <column field="job" label="Job" fieldType="link" modelTarget="hr.job"/>
+      <column field="status" label="Status" fieldType="badge"/>
+    </columns>
+    <empty title="Nothing to show" description="Everyone has cover."/>
+  </view>
+</page>

@@ -1,0 +1,10 @@
+<page extends="/hr/reports" roles="ins_admin,ins_reviewer" title="Insurance" sort="20">
+  <tiles cols="4">
+    <tile label="Who is covered" href="/hr/insurance/reports/coverage" icon="list-checks"/>
+    <tile label="Claims by provider" href="/hr/insurance/reports/claims-provider" icon="hospital"/>
+    <tile label="Claims by status" href="/hr/insurance/reports/claims-status" icon="file-bar-chart"/>
+    <tile label="Premiums against claims" href="/hr/insurance/reports/premiums" icon="chart-bar"/>
+    <tile label="Staff without cover" href="/hr/insurance/reports/uncovered" icon="shield-off"/>
+    <tile label="Premiums not yet deducted" href="/hr/insurance/reports/unpaid-premiums" icon="receipt"/>
+  </tiles>
+</page>

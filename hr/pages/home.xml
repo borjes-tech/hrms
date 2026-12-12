@@ -14,5 +14,13 @@
   <tiles title="Reports" cols="4">
     <tile label="Overview" description="Headcount, hires, leavers and who is on probation, by period and department" href="/hr/overview" icon="layout-dashboard"/>
     <tile label="Turnover" description="Joiners and leavers over time" href="/hr/reports/turnover" icon="trending-down"/>
+    <tile label="Headcount by department" description="Headcount by department report" href="/hr/reports/headcount" icon="building"/>
+    <tile label="Workforce mix" description="Workforce mix report" href="/hr/reports/workforce-mix" icon="pie-chart"/>
+    <tile label="New joiners" description="New joiners report" href="/hr/reports/new-joiners" icon="user-plus"/>
+    <tile label="Leavers" description="Leavers report" href="/hr/reports/leavers" icon="user-minus"/>
+    <tile label="Probation ending" description="Probation ending report" href="/hr/reports/probation" icon="hourglass"/>
+    <tile label="Contracts ending" description="Contracts ending report" href="/hr/reports/contracts" icon="calendar-clock"/>
+    <tile label="Upcoming birthdays" description="Upcoming birthdays report" href="/hr/reports/birthdays" icon="cake"/>
+    <tile label="Open positions" description="Open positions report" href="/hr/reports/open-positions" icon="briefcase"/>
   </tiles>
 </page>

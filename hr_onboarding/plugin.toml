@@ -2,7 +2,7 @@
 name = "hr_onboarding"
 icon_path = "assets/logo.svg"
 label = "Onboarding and offboarding"
-version = "0.2.0"
+version = "0.2.1"
 description = "Checklists for joining and leaving, and a departure that ends the employment only when the checklist is clear."
 long_description = """
 One template engine for both directions. A template is a list of steps, each counted from an anchor day (the

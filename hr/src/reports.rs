@@ -5,7 +5,7 @@ use aether_sdk::db::{Figure, Filter};
 use aether_sdk::prelude::*;
 use crate::rules::status;
 
-use crate::common::{text, Record};
+use crate::common::{require_hr_staff, text, Record};
 
 #[derive(Deserialize, Default)]
 struct Scope {
@@ -276,7 +276,101 @@ fn org_chart_nodes() -> Result<Vec<Value>> {
         .collect())
 }
 
+/// One row per department and status.
+fn headcount_rows() -> Result<Vec<Value>> {
+    require_hr_staff()?;
+    Ok(db::aggregate("employee", Filter::all(), &["department", "status"], &[("people", Figure::Count)])?)
+}
+
+/// The people still here, counted by employment type and by gender.
+fn workforce_mix() -> Result<Vec<Value>> {
+    require_hr_staff()?;
+    let mut out = Vec::new();
+    for (field, label) in [("employment_type", "Employment type"), ("gender", "Gender")] {
+        let present = Filter::one_of("status", status::PRESENT.to_vec());
+        for row in db::aggregate("employee", present, &[field], &[("people", Figure::Count)])? {
+            out.push(json!({ "group": label, "value": row[field].as_str().unwrap_or("not stated").replace('_', " "), "people": row["people"] }));
+        }
+    }
+    Ok(out)
+}
+
+/// The day `days` from today (negative: before it), as text.
+fn day_from_today(days: i64) -> Result<String> {
+    Ok(dates::format_date(dates::parse_date(&crate::common::today()?)? + Duration::days(days)))
+}
+
+/// People whose `field` (hire or end date) fell in the last `days`, newest first.
+fn moved_within(field: &str, days: i64) -> Result<Vec<Record>> {
+    require_hr_staff()?;
+    db::find::<Record>("employee")
+        .matching(Filter::gte(field, day_from_today(-days)?.as_str()).and(Filter::lte(field, day_from_today(0)?.as_str())))
+        .order_by(&format!("-{field}"))
+        .limit(500)
+        .all()
+}
+
+/// Current terms whose contract ends within 90 days. Pay is left out on purpose.
+fn contracts_ending() -> Result<Vec<Value>> {
+    require_hr_staff()?;
+    let rows: Vec<Record> = db::find::<Record>("employment")
+        .matching(
+            Filter::eq("state", "current")
+                .and(Filter::gte("contract_end", day_from_today(0)?.as_str()))
+                .and(Filter::lte("contract_end", day_from_today(90)?.as_str())),
+        )
+        .order_by("contract_end")
+        .limit(500)
+        .all()?;
+    Ok(rows.iter().map(|r| json!({ "employee": r["employee"], "department": r["department"], "job": r["job"], "employment_type": r["employment_type"], "contract_end": r["contract_end"] })).collect())
+}
+
+/// Positions with more seats than people in them; frozen ones are left out.
+fn open_positions() -> Result<Vec<Value>> {
+    require_hr_staff()?;
+    let key = |v: &str| v.rsplit(':').next().unwrap_or(v).to_string();
+    let present = Filter::one_of("status", status::PRESENT.to_vec());
+    let filled: std::collections::BTreeMap<String, i64> = db::aggregate("employee", present, &["position"], &[("people", Figure::Count)])?
+        .iter()
+        .filter_map(|r| Some((key(r["position"].as_str()?), r["people"].as_i64().unwrap_or(0))))
+        .collect();
+    let positions: Vec<Record> = db::find::<Record>("position").order_by("name").limit(2000).all()?;
+    Ok(positions
+        .iter()
+        .filter(|p| text(p, "status") != Some("frozen"))
+        .filter_map(|p| {
+            let seats = p["headcount"].as_i64().unwrap_or(1);
+            let held = text(p, "id").and_then(|id| filled.get(&key(id))).copied().unwrap_or(0);
+            (seats > held).then(|| json!({ "name": p["name"], "department": p["department"], "headcount": seats, "filled": held, "vacancies": seats - held }))
+        })
+        .collect())
+}
+
 handler! {
+    fn report_headcount(_: Empty) -> Vec<Value> {
+        headcount_rows()
+    }
+
+    fn report_workforce_mix(_: Empty) -> Vec<Value> {
+        workforce_mix()
+    }
+
+    fn report_new_joiners(_: Empty) -> Vec<Record> {
+        moved_within("hire_date", 90)
+    }
+
+    fn report_leavers(_: Empty) -> Vec<Record> {
+        moved_within("end_date", 365)
+    }
+
+    fn report_contracts_ending(_: Empty) -> Vec<Value> {
+        contracts_ending()
+    }
+
+    fn report_open_positions(_: Empty) -> Vec<Value> {
+        open_positions()
+    }
+
     fn org_chart(input: Option<ChartRoot>) -> Vec<Value> {
         org_chart_rows(input.unwrap_or_default())
     }

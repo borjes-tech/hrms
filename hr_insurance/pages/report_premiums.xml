@@ -1,4 +1,4 @@
-<page route="/hr/insurance/reports/premiums" title="Premiums against claims" model="ins_premium" icon="chart-bar" roles="ins_admin" menu_group="Reports" sort="81">
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/premiums" title="Premiums against claims" model="ins_premium" icon="chart-bar" roles="ins_admin" sort="81">
   <view type="list" source="insurance_premium_utilisation">
     <columns>
       <column field="policy" label="Policy"/>

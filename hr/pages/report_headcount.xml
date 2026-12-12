@@ -1,0 +1,10 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/headcount" title="Headcount by department" icon="building" sort="10" roles="hr_user,hr_manager">
+  <view type="list" source="report_headcount" page_size="50">
+    <columns>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="status" label="Status" fieldType="badge"/>
+      <column field="people" label="People"/>
+    </columns>
+    <empty title="Nothing to show" description="No employees yet."/>
+  </view>
+</page>

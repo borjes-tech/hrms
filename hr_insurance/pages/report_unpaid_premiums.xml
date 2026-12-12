@@ -1,0 +1,15 @@
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/unpaid-premiums" title="Premiums not yet deducted" icon="receipt" sort="84" roles="ins_admin,ins_reviewer">
+  <view type="list" source="insurance_unpaid_premiums" page_size="50">
+    <columns>
+      <column field="reference" label="Reference"/>
+      <column field="employee" label="Employee" fieldType="link" modelTarget="hr.employee"/>
+      <column field="period_start" label="From" fieldType="date"/>
+      <column field="period_end" label="To" fieldType="date"/>
+      <column field="currency" label="Currency"/>
+      <column field="total" label="Total"/>
+      <column field="employee_share" label="Employee"/>
+      <column field="employer_share" label="Employer"/>
+    </columns>
+    <empty title="Nothing to show" description="No premiums are waiting."/>
+  </view>
+</page>

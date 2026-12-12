@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/open-positions" title="Open positions" icon="briefcase" sort="17" roles="hr_user,hr_manager">
+  <view type="list" source="report_open_positions" page_size="50">
+    <columns>
+      <column field="name" label="Position"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="headcount" label="Seats"/>
+      <column field="filled" label="Filled"/>
+      <column field="vacancies" label="Vacant"/>
+    </columns>
+    <empty title="Nothing to show" description="Every position is filled."/>
+  </view>
+</page>

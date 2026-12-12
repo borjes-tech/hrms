@@ -1,0 +1,27 @@
+[plugin]
+name = "hr_reports"
+icon_path = "assets/logo.svg"
+label = "HR Reports"
+version = "0.1.0"
+description = "Reports from every HR app in one place."
+long_description = """
+One Apps tile for HRMS reports. The plugin has no data of its own: each HR app lists its report pages in this app's
+sidebar with `menu_app="hr_reports"` on the page, and may add a tab to the Reports page with `extends="/hr/reports"`.
+"""
+authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
+dependencies = ["hr"]
+is_builtin = false
+
+[app]
+roles = ["hr.hr_user", "hr.hr_manager", "hr_insurance.ins_admin", "hr_insurance.ins_reviewer"]
+icon = "chart-column"
+route = "/hr/reports"
+description = "Reports from across HR"
+standalone = true
+
+[plugin.api]
+version = "0.1"
+
+[plugin.meta]
+kind = "addon"
+workspace = "hrms"

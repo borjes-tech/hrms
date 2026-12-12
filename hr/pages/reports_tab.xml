@@ -1,0 +1,14 @@
+<page extends="/hr/reports" roles="hr_user,hr_manager" title="People" sort="10">
+  <tiles cols="4">
+    <tile label="Overview" href="/hr/overview" icon="layout-dashboard"/>
+    <tile label="Turnover" href="/hr/reports/turnover" icon="trending-down"/>
+    <tile label="Upcoming birthdays" href="/hr/reports/birthdays" icon="cake"/>
+    <tile label="Contracts ending" href="/hr/reports/contracts" icon="calendar-clock"/>
+    <tile label="Headcount by department" href="/hr/reports/headcount" icon="building"/>
+    <tile label="Leavers" href="/hr/reports/leavers" icon="user-minus"/>
+    <tile label="New joiners" href="/hr/reports/new-joiners" icon="user-plus"/>
+    <tile label="Open positions" href="/hr/reports/open-positions" icon="briefcase"/>
+    <tile label="Probation ending" href="/hr/reports/probation" icon="hourglass"/>
+    <tile label="Workforce mix" href="/hr/reports/workforce-mix" icon="pie-chart"/>
+  </tiles>
+</page>

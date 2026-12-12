@@ -2,6 +2,16 @@
 
 Notable changes to the HRMS plugins, newest first. Dates are commit dates.
 
+## 2026-12-12
+- `hr_reports` 0.1.0 (new): one app for HR reports. Other plugins list pages in it with `menu_app="hr_reports"` and add a tab with `extends="/hr/reports"`.
+- `hr` 0.5.0: eight reports (headcount, workforce mix, new joiners, leavers, probation and contracts ending, birthdays, open positions), an Employment history tab on the employee, and more ways to group the employee list. `employment_history` accepts a bare employee id.
+- `hr_insurance` 0.2.0: four reports (claims by status and by provider, premiums not yet deducted, staff without cover); reports are listed in HR Reports.
+- `hr_payroll` 0.2.0: a payslip opens in a dialog with its lines; the pay run's figures moved to a Summary tab; rule lists and pages show only the packs of the current company's country. Opening a salary structure no longer fails.
+- `hr_config` 0.2.0: a Salary structures tile; the empty rule lists say they follow the company's country.
+- `hr_enrollment` 0.1.1: searching the enrolment list no longer fails when the page sends both `q` and `text`.
+- `hr_loan` 0.2.1: the Loans section on an employee's page finds that person's loans.
+- `hr_onboarding` 0.2.1: listing onboarding runs for one employee accepts the bare id the employee page sends.
+
 ## 2026-12-08
 - `tests/hr_e2e.py`: hiring across departments, plain messages, and a pay run paged through to the last payslip.
 - `hr` 0.4.2: employee numbers are counted per department or employment type only when the pattern prints them (`EMP-{number}` is one series, so two departments no longer both hand out EMP-0001), and a number already in use is skipped. Database and kernel errors are logged and no longer shown to people.

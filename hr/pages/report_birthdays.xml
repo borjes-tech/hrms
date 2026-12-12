@@ -1,0 +1,11 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/birthdays" title="Upcoming birthdays" icon="cake" sort="16" roles="hr_user,hr_manager">
+  <view type="list" source="upcoming_birthdays" page_size="50">
+    <columns>
+      <column field="employee_no" label="No."/>
+      <column field="display_name" label="Name"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="job" label="Job" fieldType="link" modelTarget="job"/>
+    </columns>
+    <empty title="Nothing to show" description="No birthdays in the next 30 days."/>
+  </view>
+</page>

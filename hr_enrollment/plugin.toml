@@ -2,7 +2,7 @@
 name = "hr_enrollment"
 icon_path = "assets/logo.svg"
 label = "Employee Enrollment"
-version = "0.1.0"
+version = "0.1.1"
 description = "New hires fill in their own details from an emailed link; HR reviews them and approves, and only then is the employee created."
 long_description = """
 HR starts an enrollment with the person's name, email and the job they are joining. The new hire gets a single-use link

@@ -1,4 +1,4 @@
-<page route="/hr/insurance/reports/coverage" title="Who is covered" model="ins_member" icon="list-checks" roles="ins_admin,ins_reviewer" menu_group="Reports" sort="80">
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/coverage" title="Who is covered" model="ins_member" icon="list-checks" roles="ins_admin,ins_reviewer" sort="80">
   <view type="list" source="insurance_dependants_coverage">
     <columns>
       <column field="employee" label="Employee"/>

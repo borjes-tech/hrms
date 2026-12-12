@@ -1,0 +1,10 @@
+<page menu_app="hr_reports" menu_group="Insurance" menu_group_icon="shield-check" route="/hr/insurance/reports/claims-status" title="Claims by status" icon="file-bar-chart" sort="82" roles="ins_admin,ins_reviewer">
+  <view type="list" source="insurance_claims_analysis" page_size="50">
+    <columns>
+      <column field="state" label="State" fieldType="badge"/>
+      <column field="claims" label="Claims"/>
+      <column field="approved" label="Approved amount"/>
+    </columns>
+    <empty title="Nothing to show" description="No claims yet."/>
+  </view>
+</page>

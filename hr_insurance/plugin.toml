@@ -2,7 +2,7 @@
 name = "hr_insurance"
 icon_path = "assets/logo.svg"
 label = "Insurance"
-version = "0.1.0"
+version = "0.2.0"
 description = "Group health insurance: insurers, plans, policies by plan year, enrolments with covered members, preauthorisations, claims, premiums through payroll."
 long_description = """
 An insurer offers plans; a policy is a plan for a plan year (a renewal is a new policy, so history stays); an employee is

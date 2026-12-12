@@ -1,4 +1,4 @@
-<page route="/hr/reports/turnover" title="Turnover" menu_group="Reports" icon="trending-down" roles="hr.hr_manager">
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/turnover" title="Turnover" icon="trending-down" roles="hr.hr_manager">
   <header title="Turnover">
     <button label="Download Excel" function="export_turnover" format="xlsx"/>
     <button label="Download PDF" function="export_turnover" format="pdf"/>

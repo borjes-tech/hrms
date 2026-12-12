@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/probation" title="Probation ending" icon="hourglass" sort="14" roles="hr_user,hr_manager">
+  <view type="list" source="probation_ending_soon" page_size="50">
+    <columns>
+      <column field="employee_no" label="No."/>
+      <column field="display_name" label="Name"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="job" label="Job" fieldType="link" modelTarget="job"/>
+      <column field="probation_end" label="Probation ends" fieldType="date"/>
+    </columns>
+    <empty title="Nothing to show" description="No probation ends in the next 30 days."/>
+  </view>
+</page>

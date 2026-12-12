@@ -1,0 +1,12 @@
+<page menu_app="hr_reports" menu_group="People" menu_group_icon="users" route="/hr/reports/new-joiners" title="New joiners" icon="user-plus" sort="12" roles="hr_user,hr_manager">
+  <view type="list" source="report_new_joiners" page_size="50">
+    <columns>
+      <column field="employee_no" label="No."/>
+      <column field="display_name" label="Name"/>
+      <column field="department" label="Department" fieldType="link" modelTarget="department"/>
+      <column field="job" label="Job" fieldType="link" modelTarget="job"/>
+      <column field="hire_date" label="Hired" fieldType="date"/>
+    </columns>
+    <empty title="Nothing to show" description="Nobody was hired in the last 90 days."/>
+  </view>
+</page>

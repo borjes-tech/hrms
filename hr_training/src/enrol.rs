@@ -408,6 +408,12 @@ fn give_feedback(input: Feedback) -> Result<Record> {
     db::update("trn_enrolment", &input.enrolment, &json!({ "feedback_rating": input.rating, "feedback_text": input.comment }))?.ok_or_else(|| Error::msg("the enrolment is gone"))
 }
 
+/// The employee page passes only the part of the id after the colon; `hr` answers to both forms.
+fn full_employee_id(id: &str) -> Result<String> {
+    let found: Option<Record> = plugins::call("hr", "get_employee", &json!({ "id": id }))?;
+    Ok(found.and_then(|r| r.get("id").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| id.to_string()))
+}
+
 handler! {
     fn give_training_feedback(input: Feedback) -> Record {
         give_feedback(input)
@@ -439,7 +445,7 @@ handler! {
     fn list_enrolments(input: Search) -> Vec<Record> {
         let mut query = db::find::<Record>("trn_enrolment").order_by("queued_at").limit(1000);
         if let Some(person) = input.employee.as_deref() {
-            query = query.filter("employee", person);
+            query = query.filter("employee", full_employee_id(person)?.as_str());
         }
         if let Some(session) = input.session.as_deref() {
             query = query.filter("session", session);

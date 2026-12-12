@@ -267,11 +267,11 @@ fn engine_component(row: &Record) -> Result<(Value, Vec<String>)> {
 #[derive(Deserialize)]
 pub(crate) struct SlabUse {
     /// The constant name formulas read: `bracket(taxable * periods_per_year, <constant>)`.
-    constant: String,
+    pub(crate) constant: String,
     /// The slab's code; the edition in force on `on` (default today) is used.
-    code: String,
+    pub(crate) code: String,
     #[serde(default)]
-    on: Option<String>,
+    pub(crate) on: Option<String>,
 }
 
 #[derive(Deserialize)]

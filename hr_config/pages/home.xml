@@ -29,8 +29,10 @@
     <tiles title="Payroll" cols="4">
       <tile label="Payroll settings" description="How pay runs are calculated" href="/hr/config/payroll/settings" icon="settings"/>
       <tile label="Salary components" description="Earnings and deductions on a payslip" href="/hr/config/payroll/components" icon="list"/>
-      <tile label="Payroll periods" description="The months or weeks pay is run for" href="/hr/config/payroll/periods" icon="calendar-check"/>
+      <tile label="Salary structures" description="Components put together in order; each change is a new version" href="/hr/config/payroll/structures" icon="layers"/>
+      <tile label="Payroll periods"description="The months or weeks pay is run for" href="/hr/config/payroll/periods" icon="calendar-check"/>
       <tile label="Tax slabs" description="Income tax bands and rates" href="/hr/config/payroll/tax-slabs" icon="percent"/>
+      <tile label="Structure from a tax slab" description="Components plus a tax slab as one salary structure" href="/hr/config/payroll/structures/compose" icon="layers"/>
       <tile label="Tax rules" description="The tax and contribution rules, and where they come from" href="/hr/config/payroll/tax-rules" icon="scale"/>
     </tiles>
   </when>

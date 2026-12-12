@@ -13,35 +13,38 @@
       <button label="Cancel run" function="cancel_pay_run" confirm="Cancel this pay run?" danger="true" showWhen="status=draft,status=calculating,status=calculated,status=failed"/>
     </header>
     <statusbar field="status" options="draft, calculating, calculated, approved, paid"/>
-    <group title="Run" cols="2">
-      <field name="number" label="Run" readonly="true"/>
-      <field name="name" label="Name" readonly="true"/>
-      <field name="period_start" label="From" fieldType="date" readonly="true"/>
-      <field name="period_end" label="To" fieldType="date" readonly="true"/>
-      <field name="company" label="Company" readonly="true"/>
-      <field name="failure" label="Why it failed" readonly="true" colspan="2"/>
-      <field name="correction_reason" label="Correction reason" fieldType="text" readonly="true" colspan="2"/>
-    </group>
-    <group title="People" cols="3">
-      <field name="total_employees" label="In the run" readonly="true"/>
-      <field name="total_calculated" label="Calculated" readonly="true"/>
-      <field name="total_skipped" label="Not employed in the period" readonly="true"/>
-      <field name="total_failed" label="Could not be calculated" readonly="true"/>
-    </group>
-    <group title="Totals" cols="2">
-      <field name="total_gross" label="Gross" readonly="true"/>
-      <field name="total_deductions" label="Deductions" readonly="true"/>
-      <field name="total_net" label="Net pay" readonly="true"/>
-      <field name="total_employer_cost" label="Employer cost" readonly="true"/>
-    </group>
-    <group title="Approval and payment" cols="2">
-      <field name="approval_note" label="Where it stands" readonly="true" colspan="2"/>
-      <field name="approved_by" label="Approved by" readonly="true"/>
-      <field name="approved_on" label="Approved on" fieldType="date" readonly="true"/>
-      <field name="payment_ref" label="Payment reference" readonly="true"/>
-      <field name="paid_on" label="Paid on" fieldType="date" readonly="true"/>
-    </group>
     <notebook>
+      <page title="Summary">
+        <group title="Run" cols="2">
+          <field name="number" label="Run" readonly="true"/>
+          <field name="name" label="Name" readonly="true"/>
+          <field name="period_start" label="From" fieldType="date" readonly="true"/>
+          <field name="period_end" label="To" fieldType="date" readonly="true"/>
+          <field name="company" label="Company" readonly="true"/>
+          <field name="failure" label="Why it failed" readonly="true" colspan="2"/>
+          <field name="correction_reason" label="Correction reason" fieldType="text" readonly="true" colspan="2"/>
+        </group>
+        <group title="People" cols="3">
+          <field name="total_employees" label="In the run" readonly="true"/>
+          <field name="total_calculated" label="Calculated" readonly="true"/>
+          <field name="total_skipped" label="Not employed in the period" readonly="true"/>
+          <field name="total_failed" label="Could not be calculated" readonly="true"/>
+        </group>
+        <group title="Totals" cols="2">
+          <field name="total_gross" label="Gross" readonly="true"/>
+          <field name="total_deductions" label="Deductions" readonly="true"/>
+          <field name="total_net" label="Net pay" readonly="true"/>
+          <field name="total_employer_cost" label="Employer cost" readonly="true"/>
+        </group>
+        <group title="Approval and payment" cols="2">
+          <field name="approval_note" label="Where it stands" readonly="true" colspan="2"/>
+          <field name="first_approved_by" label="First approval by" readonly="true"/>
+          <field name="approved_by" label="Approved by" readonly="true"/>
+          <field name="approved_on" label="Approved on" fieldType="date" readonly="true"/>
+          <field name="payment_ref" label="Payment reference" readonly="true"/>
+          <field name="paid_on" label="Paid on" fieldType="date" readonly="true"/>
+        </group>
+      </page>
       <page title="Review">
         <view type="list" source="review_pay_run_rows">
           <columns>
@@ -55,7 +58,26 @@
         </view>
       </page>
       <page title="Payslips">
-        <view type="list" source="list_payslips" page_size="50">
+        <modal name="payslip" hidden="true" title="Payslip" width="xl">
+          <view type="form" edit_source="get_payslip_detail">
+            <group title="Payslip" cols="2">
+              <field name="employee_name" label="Employee" readonly="true"/>
+              <field name="currency" label="Currency" readonly="true"/>
+              <field name="structure_code" label="Structure" readonly="true"/>
+              <field name="structure_version" label="Version" readonly="true"/>
+            </group>
+            <group title="Totals" cols="2">
+              <field name="gross" label="Gross" readonly="true"/>
+              <field name="deductions" label="Deductions" readonly="true"/>
+              <field name="net" label="Net pay" readonly="true"/>
+              <field name="employer_cost" label="Employer cost" readonly="true"/>
+            </group>
+            <group title="Lines" cols="1">
+              <field name="lines_table" label="" fieldType="markdown"/>
+            </group>
+          </view>
+        </modal>
+        <view type="list" source="list_payslips" page_size="50" edit="payslip">
           <columns>
             <column field="employee_name" label="Employee"/>
             <column field="gross" label="Gross"/>
@@ -63,6 +85,9 @@
             <column field="net" label="Net"/>
             <column field="employer_cost" label="Employer cost"/>
           </columns>
+          <actions>
+            <action name="pdf" label="Download" function="export_payslip"/>
+          </actions>
           <empty title="No payslips yet" description="Calculate the run to produce them."/>
         </view>
       </page>

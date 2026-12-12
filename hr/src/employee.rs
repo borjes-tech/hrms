@@ -74,8 +74,10 @@ struct Move {
 
 #[derive(Deserialize, Default, Clone)]
 struct Search {
-    /// Free-text search. The list page sends this as `q`; `text` is kept for callers.
-    #[serde(default, alias = "q")]
+    /// Free-text search. The list page sends both `q` and `text`, so they are separate fields (an alias would fail as a duplicate).
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
     text: Option<String>,
     /// Kernel filter JSON from the faceted search bar (ANDed with other fields).
     #[serde(default)]
@@ -595,7 +597,7 @@ fn search(input: Search) -> Result<Value> {
     }
     let order = input.order.as_deref().filter(|s| !s.is_empty()).unwrap_or("display_name");
     let limit = input.limit.unwrap_or(50).min(500);
-    let q = input.text.as_deref().map(str::trim).filter(|t| !t.is_empty());
+    let q = input.q.as_deref().or(input.text.as_deref()).map(str::trim).filter(|t| !t.is_empty());
     let fields: Vec<&str> = match &input.search_fields {
         Some(list) if !list.is_empty() => list.iter().map(String::as_str).collect(),
         _ => vec!["display_name", "employee_no", "work_email"],

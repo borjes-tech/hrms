@@ -58,6 +58,7 @@
       "fields": [
         "state",
         "approved_amount",
+        "over_limit",
         "deductible_applied",
         "copay_applied",
         "decided_by",

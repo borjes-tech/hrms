@@ -7,7 +7,7 @@
       <field name="currency" label="Currency" required="true" help="Currency code, e.g. USD."/>
     </group>
     <group title="Cover" cols="2">
-      <field name="member_limit" label="Limit per person per year" required="true"/>
+      <field name="member_limit" label="Limit per employee per year (shared with dependants; may be exceeded)" required="true"/>
       <field name="deductible" label="Deductible"/>
       <field name="copay_percent" label="Copay %"/>
       <field name="preauth_threshold" label="Preauthorisation from"/>

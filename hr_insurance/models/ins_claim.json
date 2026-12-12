@@ -154,6 +154,13 @@
       "scale": 2
     },
     {
+      "id": "fld_5tmap5mtanz6vudiloic",
+      "name": "over_limit",
+      "label": "%over_limit%",
+      "type": "decimal",
+      "scale": 2
+    },
+    {
       "id": "fld_jw4ubg7cwe",
       "name": "submitted_on",
       "label": "%submitted_on%",

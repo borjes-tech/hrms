@@ -34,12 +34,26 @@ struct Form {
     base_formula: Option<String>,
     #[serde(default)]
     rule_label: Option<String>,
+    /// A second rule (a social security contribution next to the income tax), with the same settings as the first.
+    #[serde(default)]
+    rule2: Option<String>,
+    #[serde(default)]
+    method2: Option<String>,
+    #[serde(default)]
+    base2: Option<String>,
+    #[serde(default)]
+    base_formula2: Option<String>,
+    #[serde(default)]
+    rule_label2: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct ForRule {
     #[serde(default)]
     rule: Option<String>,
+    /// The second rule's picker asks with this name.
+    #[serde(default)]
+    rule2: Option<String>,
 }
 
 fn given(value: &Option<String>) -> Option<&str> {
@@ -85,6 +99,24 @@ fn arguments(inputs: &[String], base: &str) -> Result<BTreeMap<String, String>> 
     Ok(inputs.iter().map(|i| (i.clone(), if i == "periods_per_year" { i.clone() } else { base.to_string() })).collect())
 }
 
+/// One rule pack as the structure uses it: what it is charged on, how it is worked out and what the payslip calls it.
+fn pack_from(rule: &str, method: Option<&str>, base: Option<&str>, custom: Option<&str>, label: Option<&str>) -> Result<PackUse> {
+    let row = require("pay_rule_pack", rule, "rule pack")?;
+    let described = description(&row);
+    let inputs: Vec<String> = described["inputs"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    let base = base_formula(base, custom)?;
+    let options = match method {
+        Some(pick) => {
+            let (name, choice) = pick.split_once('=').ok_or_else(|| Error::msg("pick how the rule is worked out from the list"))?;
+            BTreeMap::from([(name.to_string(), choice.to_string())])
+        }
+        None => BTreeMap::new(),
+    };
+    let kind = text(&row, "kind").unwrap_or("rule").to_string();
+    let label = label.map(str::to_string).unwrap_or_else(|| if kind == "income_tax" { "Income tax".into() } else { text(&row, "pack_id").unwrap_or_default().to_string() });
+    Ok(PackUse { pack: text(&row, "pack_id").unwrap_or_default().to_string(), id: kind, label, kind: "deduction".into(), arguments: arguments(&inputs, &base)?, tags: Vec::new(), options })
+}
+
 fn create(form: Form) -> Result<Record> {
     let mut codes = Vec::new();
     for id in &form.components {
@@ -92,21 +124,18 @@ fn create(form: Form) -> Result<Record> {
         codes.push(text(&row, "code").unwrap_or_default().to_string());
     }
     let mut packs = Vec::new();
-    if let Some(rule) = given(&form.rule) {
-        let row = require("pay_rule_pack", rule, "rule pack")?;
-        let described = description(&row);
-        let inputs: Vec<String> = described["inputs"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
-        let base = base_formula(given(&form.base), given(&form.base_formula))?;
-        let options = match given(&form.method) {
-            Some(pick) => {
-                let (name, choice) = pick.split_once('=').ok_or_else(|| Error::msg("pick how the rule is worked out from the list"))?;
-                BTreeMap::from([(name.to_string(), choice.to_string())])
+    for (rule, method, base, custom, label) in [
+        (&form.rule, &form.method, &form.base, &form.base_formula, &form.rule_label),
+        (&form.rule2, &form.method2, &form.base2, &form.base_formula2, &form.rule_label2),
+    ] {
+        if let Some(rule) = given(rule) {
+            let mut pack = pack_from(rule, given(method), given(base), given(custom), given(label))?;
+            // Two rules of one kind would share an id; the second gets a suffix.
+            if packs.iter().any(|p: &PackUse| p.id == pack.id) {
+                pack.id = format!("{}_2", pack.id);
             }
-            None => BTreeMap::new(),
-        };
-        let kind = text(&row, "kind").unwrap_or("rule").to_string();
-        let label = given(&form.rule_label).map(str::to_string).unwrap_or_else(|| if kind == "income_tax" { "Income tax".into() } else { text(&row, "pack_id").unwrap_or_default().to_string() });
-        packs.push(PackUse { pack: text(&row, "pack_id").unwrap_or_default().to_string(), id: kind, label, kind: "deduction".into(), arguments: arguments(&inputs, &base)?, tags: Vec::new(), options });
+            packs.push(pack);
+        }
     }
     compose(Compose {
         code: form.code,
@@ -121,17 +150,74 @@ fn create(form: Form) -> Result<Record> {
     })
 }
 
+/// What the compose form sends: library components and one tax slab, read as a `bracket()` table.
+#[derive(Deserialize)]
+struct ComposeForm {
+    code: String,
+    version: String,
+    name: String,
+    currency: String,
+    /// Ids of library components, in the order their formulas need.
+    components: Vec<String>,
+    /// The slab's record id.
+    slab: String,
+    /// The constant name the components' formulas read, such as `paye_table`.
+    constant: String,
+    /// The day the slab must be in force (default today), `YYYY-MM-DD`.
+    #[serde(default)]
+    on: Option<String>,
+    /// Inputs the formulas read that no component declares, separated by commas.
+    #[serde(default)]
+    extra_inputs: Option<String>,
+    #[serde(default)]
+    negative_net: Option<String>,
+}
+
+fn compose_from_form(form: ComposeForm) -> Result<Record> {
+    let slab = require("pay_tax_slab", &form.slab, "tax slab")?;
+    let constant = form.constant.trim().to_string();
+    if constant.is_empty() || !constant.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') || constant.starts_with(|c: char| c.is_ascii_digit()) {
+        return Err(Error::msg("the constant is lower-case letters, digits and `_`, such as paye_table"));
+    }
+    let mut codes = Vec::new();
+    for id in &form.components {
+        codes.push(text(&require("pay_component", id, "component")?, "code").unwrap_or_default().to_string());
+    }
+    let negative_net = match given(&form.negative_net) {
+        None | Some("Fail the person's pay") => None,
+        Some("Hold net pay at zero") => Some("zero".to_string()),
+        Some("Allow negative pay") => Some("allow".to_string()),
+        Some(other) => return Err(Error::msg(format!("there is no choice `{other}` for negative net pay"))),
+    };
+    compose(Compose {
+        code: form.code,
+        version: form.version,
+        name: form.name,
+        currency: form.currency,
+        components: codes,
+        slabs: vec![crate::library::SlabUse { constant, code: text(&slab, "code").unwrap_or_default().to_string(), on: given(&form.on).map(str::to_string) }],
+        negative_net,
+        extra_inputs: given(&form.extra_inputs).map(|t| t.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect()).unwrap_or_default(),
+        packs: Vec::new(),
+    })
+}
+
 handler! {
+    /// Create a salary structure from library components and a tax slab (the bands become a `bracket()` table).
+    fn compose_structure_from_form(input: ComposeForm) -> Record {
+        compose_from_form(input)
+    }
+
     /// The ways a rule pack may be worked out (its options), for the structure form's picker.
     fn list_rule_pack_choices(input: ForRule) -> Vec<Value> {
         require_payroll_staff()?;
-        match given(&input.rule) {
+        match given(&input.rule).or(given(&input.rule2)) {
             Some(id) => Ok(choice_rows(&description(&require("pay_rule_pack", id, "rule pack")?))),
             None => Ok(Vec::new()),
         }
     }
 
-    /// Create a salary structure from the form: library components and one rule pack, worked out as picked.
+    /// Create a salary structure from the form: library components and up to two rule packs, worked out as picked.
     fn create_structure_from_form(input: Form) -> Record {
         create(input)
     }

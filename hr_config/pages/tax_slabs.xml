@@ -1,5 +1,5 @@
 <page menu_when="has_hr_payroll" route="/hr/config/payroll/tax-slabs" title="Tax slabs" menu_group="Payroll" icon="percent" sort="30" roles="hr_payroll.payroll_admin,hr_payroll.payroll_clerk,hr_payroll.payroll_approver,hr_payroll.payroll_finance">
-  <view type="list" source="list_tax_slabs" create="/hr/config/payroll/tax-slabs/new" create_label="New">
+  <view type="list" source="list_tax_slabs" open="/hr/config/payroll/tax-slabs/{id}" create="/hr/config/payroll/tax-slabs/new" create_label="New">
     <columns>
       <column field="code" label="Code"/>
       <column field="name" label="Name"/>

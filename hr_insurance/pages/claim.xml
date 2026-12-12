@@ -18,6 +18,7 @@
       <field name="deductible_applied" label="Deductible" readonly="true"/>
       <field name="copay_applied" label="Copay" readonly="true"/>
       <field name="approved_amount" label="Approved" readonly="true"/>
+      <field name="over_limit" label="Over the limit (recorded)" readonly="true"/>
       <field name="decided_by" label="Decided by" readonly="true"/>
       <field name="rejection_reason" label="Refusal reason" readonly="true"/>
     </group>

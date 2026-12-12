@@ -59,6 +59,18 @@ pub(crate) fn unzip_stored(bytes: &[u8]) -> Result<BTreeMap<String, String>> {
     Ok(files)
 }
 
+/// The CSV files a pack declares in `reference_tables`, from the archive: they sit beside the pack's own files.
+fn tables_of(description: &Value, pack_file: &str, files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let folder = pack_file.rsplit_once('/').map_or("", |(folder, _)| folder);
+    description["reference_tables"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, decl)| decl["file"].as_str())
+        .filter_map(|file| files.get(&format!("{folder}/{file}")).map(|csv| (file.to_string(), csv.clone())))
+        .collect()
+}
+
 /// Most packs stored in one call: each is parsed and run against its own tests, and a call has a fixed fuel
 /// budget (a fresh install of 34 ran out at about 30). The rest are queued as another call.
 const PER_CALL: usize = 15;
@@ -90,7 +102,8 @@ fn seed() -> Result<Value> {
             more = true;
             break;
         }
-        match crate::setup::store_pack(parsed, expression.clone()) {
+        let tables = tables_of(&parsed, name, &files);
+        match crate::setup::store_pack(parsed, expression.clone(), tables) {
             Ok(row) => added.push(text(&row, "pack_id").unwrap_or(&id).to_string()),
             Err(e) => failed.push(json!({ "pack": id, "error": e.to_string() })),
         }
@@ -121,7 +134,11 @@ mod tests {
         let files = unzip_stored(BUNDLE)?;
         for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
             let description = &files[&format!("{}.json", name.trim_end_matches(".sfl"))];
-            let results = sp_engine::RulePack::parse(description, expression).map_err(|e| Error::msg(e.to_string()))?.run_tests();
+            let mut pack = sp_engine::RulePack::parse(description, expression).map_err(|e| Error::msg(e.to_string()))?;
+            let parsed: Value = serde_json::from_str(description)?;
+            pack.load_tables(|file| tables_of(&parsed, name, &files).get(file).map(|csv| csv.as_bytes().to_vec()).ok_or_else(|| format!("{file} is not in the archive")))
+                .map_err(|e| Error::msg(e.to_string()))?;
+            let results = pack.run_tests();
             assert!(!results.is_empty(), "{name} has no tests");
             for (test, outcome) in results {
                 assert!(outcome.is_ok(), "{name} / {test}: {outcome:?}");

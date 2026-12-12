@@ -1,5 +1,9 @@
 # Tax setup: what exists and what is missing
 
+> **Update 2026-12-11.** Built since: the tax slab page (`/hr/config/payroll/tax-slabs/{id}`: bands, end date, retire) and the
+> *Structure from a tax slab* screen (`/hr/config/payroll/structures/compose`). Still missing: the slab preview as a page, a screen
+> for a new structure *version* (still raw JSON), the "no deductions allowed" warning, and a screen mixing a pack with a slab.
+>
 > **Update 2026-12-08.** Done since this was written: rule pack options (formula or the authority's table) in the
 > engine and the packs; a **New salary structure** page (`/hr/config/payroll/structures/new`) with the rule, its
 > choice and the base (gross by default); `compose_structure` takes rule packs; packs are kept once for the whole

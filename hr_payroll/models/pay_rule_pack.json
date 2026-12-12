@@ -78,6 +78,13 @@
       "required": true
     },
     {
+      "id": "fld_gdhaj4o5hpurfuybs2hk",
+      "name": "tables",
+      "label": "%tables%",
+      "type": "json",
+      "help": "The CSV files of the pack's reference tables, by file name (an authority's printed table kept beside the pack)."
+    },
+    {
       "id": "fld_mh8jd70igv",
       "name": "hash",
       "label": "%hash%",

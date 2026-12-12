@@ -1,7 +1,7 @@
 ---
 title: Tax rules and salary structures
 summary: How payroll knows the law (rule packs), how a company picks the way tax is worked out (formula or the authority's table), and how to build a salary structure on them. With Gambia PAYE worked through.
-pages: /hr/config/payroll/structures, /hr/config/payroll/structures/new, /hr/config/payroll/structures/{id}
+pages: /hr/config/payroll/structures/new, /hr/config/payroll/structures/{id}, /hr/config/payroll/structures/compose, /hr/config/payroll/tax-slabs/{id}
 order: 20
 ---
 # Tax rules and salary structures
@@ -216,8 +216,12 @@ with `compose_structure` (the API). Rule packs are the better choice where one e
 - **More than one rule on the form** (PAYE and SSHFC together): use `compose_structure` for now.
 - **Choosing an option when making a new version** of a structure: a new version keeps the rules and choices as they
   were, unless the definition is edited by hand.
-- **Tax slabs:** no page to see a slab's bands, retire it, preview it or end it (so the next year's slab can start).
-  The functions exist; the pages do not.
+- **Tax slabs:** a slab's page (open it from the list) shows its bands with the tax owed at the top of each, sets or
+  clears the last day of the edition (so next year's slab can start) and retires it. There is no interactive preview:
+  read the tax at the top of a band, or call `preview_tax_slab`.
+- **Structure from a tax slab:** *HR Configuration → Payroll → Structure from a tax slab* (`/hr/config/payroll/structures/compose`)
+  takes library components and one slab; a tax component reads it as `bracket(taxable * periods_per_year, <constant>)`.
+  It does not take a rule pack: use *New salary structure* for that.
 - **SSHFC employer share:** no pack; it has to be written into the structure.
 - **Half-monthly pay** with the GRA table choice: not checked.
 

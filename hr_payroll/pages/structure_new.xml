@@ -14,5 +14,12 @@
       <field name="base_formula" label="Custom formula" help="Only for Custom formula, such as basic or total(&quot;earning&quot;) - sshfc."/>
       <field name="rule_label" label="Payslip label" help="Default: Income tax, for an income tax rule."/>
     </group>
+    <group title="Second rule (optional)" cols="2">
+      <field name="rule2" label="Rule" fieldType="many2one" source="org_rule_packs" optionLabel="pack_id" entity="rules" colspan="2" help="A second rule, such as a social security contribution next to the income tax. Leave empty for none."/>
+      <field name="method2" label="How it is worked out" fieldType="many2one" source="list_rule_pack_choices" depends="rule2" entity="choices"/>
+      <field name="base2" label="Charged on" fieldType="selection" options="Gross pay, Taxable earnings, Custom formula"/>
+      <field name="base_formula2" label="Custom formula"/>
+      <field name="rule_label2" label="Payslip label" help="Default: the rule's name."/>
+    </group>
   </view>
 </page>

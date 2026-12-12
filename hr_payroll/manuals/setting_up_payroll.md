@@ -1,7 +1,7 @@
 ---
 title: Setting up payroll
 summary: From an empty company to an approved payslip. Settings, periods, components, salary structures, putting people on them, what a payslip reads and how it is worked out, and a full Gambia example.
-pages: /hr/payroll, /hr/payroll/new, /hr/payroll/{id}, /hr/config/payroll/structures, /hr/config/payroll/structures/new, /hr/config/payroll/structures/{id}
+pages: /hr/payroll, /hr/payroll/new, /hr/payroll/{id}, /hr/config/payroll/structures/new, /hr/config/payroll/structures/{id}
 order: 1
 ---
 # Setting up payroll

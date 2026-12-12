@@ -234,6 +234,12 @@
       "target_id": "mdl_d7q6tyyshp",
       "index": "plain",
       "help": "The company this belongs to. Only its people are paid in a run."
+    },
+    {
+      "id": "fld_2r6fvoclzielicyxy6pm",
+      "name": "first_approved_by",
+      "label": "%first_approved_by%",
+      "type": "string"
     }
   ],
   "view": {

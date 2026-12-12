@@ -49,6 +49,8 @@ struct AddMember {
     name: String,
     #[serde(default)]
     date_of_birth: Option<String>,
+    #[serde(default)]
+    dependent: Option<String>,
 }
 
 /// Cover one more person on an active enrolment, from today to the enrolment's end, if the plan allows.
@@ -78,7 +80,7 @@ fn add_member(input: AddMember) -> Result<Record> {
         "ins_member",
         &json!({
             "enrolment": input.enrolment, "employee": text(&enrolment, "employee"), "position": existing.len() as i64 + 1, "relationship": input.relationship, "name": input.name,
-            "date_of_birth": input.date_of_birth, "coverage_start": format_date(start), "coverage_end": end.map(format_date), "is_active": true,
+            "dependent": input.dependent, "date_of_birth": input.date_of_birth, "coverage_start": format_date(start), "coverage_end": end.map(format_date), "is_active": true,
         }),
     )
 }
@@ -119,7 +121,7 @@ fn enrol(input: Enrol) -> Result<Record> {
     }
     let mut members = input.members;
     if !members.iter().any(|m| m.relationship == "self") {
-        members.insert(0, MemberIn { relationship: "self".into(), name: text(&person, "name").unwrap_or("Employee").to_string(), dependent: None, date_of_birth: None });
+        members.insert(0, MemberIn { relationship: "self".into(), name: text(&person, "display_name").or_else(|| text(&person, "name")).unwrap_or("Employee").to_string(), dependent: None, date_of_birth: None });
     }
     let candidates: Vec<Candidate> = members
         .iter()
@@ -201,7 +203,49 @@ fn on_left(received: aether_sdk::events::Received) -> Result<Value> {
     Ok(json!({ "ended": n }))
 }
 
+#[derive(Deserialize)]
+struct NewDependant {
+    employee: String,
+    name: String,
+    relationship: String,
+    #[serde(default)]
+    date_of_birth: Option<String>,
+    #[serde(default)]
+    phone: Option<String>,
+}
+
+/// The "create a dependant" button on the benefits tab: record the dependant in HR and, when the employee has an
+/// active enrolment, cover them on it at once. A plan that does not allow them refuses, and nothing is recorded.
+fn create_dependant(input: NewDependant) -> Result<Record> {
+    require_staff()?;
+    let who = id_of(&employee(&input.employee)?)?.to_string();
+    let enrolment: Option<Record> = db::find("ins_enrolment").filter("employee", who.as_str()).filter("state", "active").first()?;
+    if let Some(e) = &enrolment {
+        let plan = plan_of_policy(&require("ins_policy", text(e, "policy").unwrap_or_default(), "policy")?)?;
+        let mut people: Vec<Candidate> = Vec::new();
+        for m in db::find::<Record>("ins_member").filter("enrolment", id_of(e)?).filter("is_active", true).limit(50).all()? {
+            people.push(Candidate { relation: Relation::parse(text(&m, "relationship").unwrap_or_default()).ok_or_else(|| Error::msg("a member is self, spouse, child, parent or other"))?, born: date_opt(&m, "date_of_birth")? });
+        }
+        people.push(Candidate { relation: Relation::parse(&input.relationship).ok_or_else(|| Error::msg("a dependant is a spouse, child, parent or other"))?, born: input.date_of_birth.as_deref().map(parse_date).transpose()? });
+        members_fit(terms(&plan), &people, today_date()?)?;
+    }
+    let dependent: Record = plugins::call("hr", "add_dependent", &json!({
+        "employee": who, "name": input.name, "relationship": input.relationship, "date_of_birth": input.date_of_birth, "phone": input.phone, "is_beneficiary": true,
+    }))?;
+    if let Some(e) = enrolment {
+        add_member(AddMember {
+            enrolment: id_of(&e)?.to_string(), relationship: input.relationship, name: input.name, date_of_birth: input.date_of_birth,
+            dependent: text(&dependent, "id").map(str::to_string),
+        })?;
+    }
+    Ok(dependent)
+}
+
 handler! {
+    fn create_dependant_and_cover(input: NewDependant) -> Record {
+        create_dependant(input)
+    }
+
     fn enrol_in_policy(input: Enrol) -> Record {
         enrol(input)
     }
@@ -230,7 +274,7 @@ handler! {
     }
 
     fn get_insurance_enrolment(input: Id) -> Record {
-        let row = db::find::<Record>("ins_enrolment").filter("id", input.id.as_str()).expand("members").first()?.ok_or_else(|| Error::msg("there is no such enrolment"))?;
+        let row = with_children("ins_enrolment", &input.id, "members", "there is no such enrolment")?;
         require_self_or_staff(text(&row, "employee").unwrap_or_default())?;
         Ok(row)
     }

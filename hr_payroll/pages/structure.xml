@@ -1,10 +1,10 @@
-<page route="/hr/config/payroll/structures/{id}" title="Salary structure" model="pay_structure" menu="false" icon="layers" roles="hr_payroll.payroll_admin,hr_payroll.payroll_clerk">
+<page route="/hr/config/payroll/structures/{id}" title="Salary structure" menu="false" icon="layers" roles="hr_payroll.payroll_admin,hr_payroll.payroll_clerk">
   <view type="form" source="get_structure_detail">
     <header>
       <button label="New version" href="/hr/config/payroll/structures/{id}/new-version" showWhen="can_edit=true"/>
       <button label="Retire" function="retire_structure" confirm="Retire this structure? It can no longer be assigned; people already on it keep it." danger="true" showWhen="can_edit=true"/>
     </header>
-    <group title="Structure" cols="2">
+    <group title="Structure" cols="3">
       <field name="code" label="Code" readonly="true"/>
       <field name="version" label="Version" readonly="true"/>
       <field name="name" label="Name" readonly="true"/>
@@ -12,11 +12,35 @@
       <field name="is_active" label="Active" fieldType="bool" readonly="true"/>
       <field name="assigned" label="People assigned" readonly="true"/>
     </group>
-    <group title="What it holds" cols="1">
-      <field name="inputs" label="Inputs" readonly="true"/>
-      <field name="components" label="Components" readonly="true"/>
-      <field name="pack_list" label="Rule packs" readonly="true"/>
-      <field name="hash" label="Hash" readonly="true"/>
-    </group>
+    <notebook>
+      <page title="Salary components">
+        <view type="list" source="list_structure_components" create="/hr/config/payroll/components/new" create_label="New component">
+          <columns>
+            <column field="position" label="#"/>
+            <column field="code" label="Code"/>
+            <column field="label" label="Component"/>
+            <column field="kind" label="Kind" fieldType="badge"/>
+            <column field="formula" label="Formula"/>
+            <column field="tags" label="Tags"/>
+          </columns>
+          <empty title="No components" description="This structure has no lines."/>
+        </view>
+      </page>
+      <page title="Inputs">
+        <group cols="1">
+          <field name="inputs" label="Values it reads for each person" readonly="true"/>
+        </group>
+      </page>
+      <page title="Tax rules">
+        <group cols="1">
+          <field name="pack_list" label="Rule packs" readonly="true"/>
+        </group>
+      </page>
+      <page title="Details">
+        <group cols="1">
+          <field name="hash" label="Hash" readonly="true"/>
+        </group>
+      </page>
+    </notebook>
   </view>
 </page>

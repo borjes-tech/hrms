@@ -21,6 +21,10 @@ fn description(row: &Record) -> Value {
 fn pack(id: &str) -> Result<(Record, Value)> {
     require_payroll_staff()?;
     let row = require("pay_rule_pack", id, "rule pack")?;
+    // The same packs the lists show: a pack of another company's country is not opened by its address either.
+    if crate::setup::working_country()?.as_deref() != text(&row, "country").map(str::to_lowercase).as_deref() {
+        return Err(Error::msg("this rule pack is not for the country of the company you work in"));
+    }
     let described = description(&row);
     Ok((row, described))
 }
@@ -63,7 +67,11 @@ fn manifest() -> Result<Vec<Value>> {
 
 fn list() -> Result<Vec<Value>> {
     require_payroll_staff()?;
-    let rows: Vec<Record> = db::find("pay_rule_pack").order_by("pack_id").limit(200).all()?;
+    // Only the packs of the country of the company the person works in; none while it has no country.
+    let rows: Vec<Record> = match crate::setup::working_country()? {
+        Some(code) => db::find("pay_rule_pack").filter("country", code.as_str()).order_by("pack_id").limit(200).all()?,
+        None => Vec::new(),
+    };
     Ok(rows
         .iter()
         .map(|row| {

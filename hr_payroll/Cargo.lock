@@ -571,7 +571,7 @@ checksum = "f9395f0f0eee849a9b707b2f06bb92a6a422090e2123bb2ef8e87a0e61892a8e"
 [[package]]
 name = "swift_payroll_core"
 version = "0.3.0"
-source = "git+https://github.com/Dawdaborje/swift_payroll_engine?branch=main#e008ca3662d45bf5e4d5d91d75880a803ba548e3"
+source = "git+https://github.com/Dawdaborje/swift_payroll_engine?branch=main#7c8f44ba2bd5cbb25234c0fe0fe12a5ed9a6fe4e"
 dependencies = [
  "rust_decimal",
  "serde",
@@ -582,7 +582,7 @@ dependencies = [
 [[package]]
 name = "swift_payroll_expr"
 version = "0.3.0"
-source = "git+https://github.com/Dawdaborje/swift_payroll_engine?branch=main#e008ca3662d45bf5e4d5d91d75880a803ba548e3"
+source = "git+https://github.com/Dawdaborje/swift_payroll_engine?branch=main#7c8f44ba2bd5cbb25234c0fe0fe12a5ed9a6fe4e"
 dependencies = [
  "rust_decimal",
 ]

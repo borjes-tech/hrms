@@ -65,7 +65,10 @@ fn change(id: &str, from: &str, to: &str, mut data: Record) -> Result<Record> {
 struct Search {
     #[serde(default)]
     status: Option<String>,
-    #[serde(default, alias = "q")]
+    // `q` and `text` are separate: the list page sends both, and an alias would fail as a duplicate.
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
     text: Option<String>,
     /// Kernel filter JSON from the list's Filters menu.
     #[serde(default)]
@@ -151,7 +154,7 @@ fn list(input: Search) -> Result<Vec<Record>> {
         chosen.insert("status".to_string(), status);
     }
     find = find.matching(Filter::from_json(Value::Object(chosen)));
-    let needle = input.text.as_deref().map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty());
+    let needle = input.q.as_deref().or(input.text.as_deref()).map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty());
     let rows = find.order_by("last_name").limit(300).all()?;
     Ok(rows
         .into_iter()

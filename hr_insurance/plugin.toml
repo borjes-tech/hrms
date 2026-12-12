@@ -15,7 +15,7 @@ See docs/design.md in this plugin.
 """
 authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
 dependencies = ["hr", "hr_compensation", "hr_payroll", "hr_benefits", "currency"]
-capabilities = ["db::query", "db::mutate", "db::transaction", "events::emit", "events::subscribe", "plugins::call"]
+capabilities = ["db::query", "db::mutate", "db::transaction", "events::emit", "events::subscribe", "plugins::call", "notify::send", "communication::send", "email::send"]
 access_models = [
   { name = "ins_insurer", permissions = ["read", "write"] },
   { name = "ins_plan", permissions = ["read", "write"] },
@@ -49,6 +49,9 @@ name = "claim_submitted"
 
 [[events]]
 name = "claim_approved"
+
+[[events]]
+name = "insurance_limit_warning"
 
 [[events]]
 name = "claim_paid"

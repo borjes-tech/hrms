@@ -6,10 +6,12 @@
         <column field="plan" label="Plan"/>
         <column field="member" label="Covered"/>
         <column field="relationship" label="Relationship" fieldType="badge"/>
-        <column field="limit" label="Limit"/>
+        <column field="limit" label="Employee limit"/>
         <column field="used" label="Used"/>
         <column field="remaining" label="Remaining"/>
+        <column field="over_limit" label="Over limit"/>
         <column field="utilisation_percent" label="Used %"/>
+        <column field="status" label="Limit status" fieldType="badge"/>
       </columns>
       <empty title="No insurance" description="Policies this person is covered by appear here."/>
     </view>

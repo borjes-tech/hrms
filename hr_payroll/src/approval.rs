@@ -13,7 +13,7 @@ use aether_sdk::notify::{Audience, Level, Notification};
 use aether_sdk::prelude::*;
 use aether_sdk::transport;
 
-use crate::common::{actor, id_of, int, require, require_payroll_staff, text, Record, APPROVER_ROLE};
+use crate::common::{actor, id_of, int, require, require_admin, require_payroll_staff, text, Record, APPROVER_ROLE};
 
 /// The bare key of an id (`users:abc` and `abc` are the same person).
 fn key(id: &str) -> &str {
@@ -60,7 +60,11 @@ pub(crate) fn approval_state(run: &Record) -> Result<&'static str> {
         return Ok("none");
     }
     let holds_role = context::current()?.has_role(APPROVER_ROLE);
-    Ok(if holds_role && !made_by_me(run)? { "can_approve" } else { "needs_other" })
+    let me = actor()?;
+    let named = crate::setup::approval_policy()?.approvers;
+    let allowed = named.is_empty() || me.as_deref().is_some_and(|me| named.iter().any(|n| key(n) == key(me)));
+    let gave_first = matches!((me.as_deref(), text(run, "first_approved_by")), (Some(me), Some(first)) if key(me) == key(first));
+    Ok(if holds_role && allowed && !gave_first && !made_by_me(run)? { "can_approve" } else { "needs_other" })
 }
 
 /// A sentence for the run's page about where it stands for approval.
@@ -113,7 +117,11 @@ fn candidates(which: Option<Which>) -> Result<Vec<Value>> {
     };
     let me = actor()?;
     let excluded = |id: &str| [me.as_deref(), maker.as_deref()].into_iter().flatten().any(|other| key(other) == key(id));
-    let mut people: Vec<Person> = members(Some(APPROVER_ROLE))?.into_iter().filter(|p| !excluded(&p.id)).collect();
+    let named = crate::setup::approval_policy()?.approvers;
+    let mut people: Vec<Person> = members(Some(APPROVER_ROLE))?
+        .into_iter()
+        .filter(|p| !excluded(&p.id) && (named.is_empty() || named.iter().any(|n| key(n) == key(&p.id))))
+        .collect();
     people.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     Ok(people.into_iter().map(|p| json!({ "id": p.id, "display_name": p.name })).collect())
 }
@@ -175,6 +183,12 @@ fn request(input: Request) -> Result<Value> {
 }
 
 handler! {
+    /// Everyone holding the approver role, for the payroll settings picker.
+    fn list_payroll_approver_pool(_: Empty) -> Vec<Value> {
+        require_admin()?;
+        Ok(members(Some(APPROVER_ROLE))?.into_iter().map(|p| json!({ "id": p.id, "display_name": p.name })).collect())
+    }
+
     /// The members who could be asked to approve this run.
     fn list_approval_candidates(input: Option<Which>) -> Vec<Value> {
         candidates(input)
@@ -184,6 +198,8 @@ handler! {
     fn list_approval_requests(input: Which) -> Vec<Record> {
         require_payroll_staff()?;
         let id = input.id.ok_or_else(|| Error::msg("which run?"))?;
+        let run: Option<Record> = db::get("pay_run", &id)?;
+        let id = run.as_ref().and_then(|r| text(r, "id")).unwrap_or(id.as_str()).to_string();
         db::find::<Record>("pay_approval_request").filter("run", id.as_str()).order_by("-requested_at").limit(200).all()
     }
 

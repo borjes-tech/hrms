@@ -126,3 +126,10 @@ handler! {
         Ok(my_employee()?.is_some())
     }
 }
+
+/// A record with its child rows. The web address carries only the part of the id after the colon, so `db::get`
+/// (which accepts both forms) finds the full id first.
+pub fn with_children(table: &str, id: &str, children: &str, missing: &str) -> Result<Record> {
+    let full = db::get::<Record>(table, id)?.and_then(|r| text(&r, "id").map(str::to_string)).ok_or_else(|| Error::msg(missing.to_string()))?;
+    db::find::<Record>(table).filter("id", full.as_str()).expand(children).first()?.ok_or_else(|| Error::msg(missing.to_string()))
+}

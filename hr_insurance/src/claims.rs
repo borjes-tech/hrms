@@ -5,7 +5,9 @@
 //! paid claims of the same policy and member when the claim is decided, inside that decision.
 
 use aether_sdk::dates::{format_date, parse_date, Duration};
+use aether_sdk::communication;
 use aether_sdk::decimal::Decimal;
+use aether_sdk::notify::{Audience, Level, Notification};
 use aether_sdk::prelude::*;
 
 use crate::common::*;
@@ -197,7 +199,7 @@ fn submit(mut input: NewClaim) -> Result<Record> {
 
 fn decide(input: Decide) -> Result<Record> {
     require_staff()?;
-    let claim = db::find::<Record>("ins_claim").filter("id", input.id.as_str()).expand("lines").first()?.ok_or_else(|| Error::msg("there is no such claim"))?;
+    let claim = with_children("ins_claim", &input.id, "lines", "there is no such claim")?;
     if text(&claim, "state") != Some("submitted") {
         return Err(Error::msg("this claim is not waiting for a decision"));
     }
@@ -231,6 +233,7 @@ fn decide(input: Decide) -> Result<Record> {
     // reviewers deciding for one member at once compute the same number; the second write is refused and that
     // reviewer's decision is worked out again against what the first one used.
     let mut s = None;
+    let mut pool_before = Decimal::zero(places);
     for attempt in 0..4 {
         // The number is read before the sums: a decision that commits in between makes the sums include it and this
         // number collide, so it is worked out again; the other order could miss its amounts and still not collide.
@@ -242,7 +245,8 @@ fn decide(input: Decide) -> Result<Record> {
             .max()
             .unwrap_or(0)
             + 1;
-        let spent = used(&others, text(&claim, "member"), Some(&input.id), places)?;
+        // The limit and deductible are the employee's: dependants draw from the same pool.
+        let spent = used(&others, None, Some(&input.id), places)?;
         let deductible_left = decimal_of(&plan, "deductible", places)? - spent.deductible;
         let limit_left = decimal_of(&plan, "member_limit", places)? - spent.approved;
         let settled = settle(claimed, deductible_left, decimal_of(&plan, "copay_percent", 2)?, limit_left)?;
@@ -255,7 +259,7 @@ fn decide(input: Decide) -> Result<Record> {
                 "ins_claim",
                 &input.id,
                 &json!({
-                    "state": "approved", "approved_amount": settled.approved, "deductible_applied": settled.deductible, "copay_applied": settled.copay,
+                    "state": "approved", "approved_amount": settled.approved, "over_limit": settled.over_limit, "deductible_applied": settled.deductible, "copay_applied": settled.copay,
                     "decided_by": by, "decided_on": on,
                 }),
             );
@@ -264,6 +268,7 @@ fn decide(input: Decide) -> Result<Record> {
         }
         match tx.run() {
             Ok(_) => {
+                pool_before = spent.approved;
                 s = Some(settled);
                 break;
             }
@@ -281,7 +286,41 @@ fn decide(input: Decide) -> Result<Record> {
         "claim_approved",
         &json!({ "claim": input.id, "employee": claim["employee"], "claimed": claimed, "approved": s.approved, "currency": claim["currency"], "date": on }),
     )?;
+    warn_about_limit(&claim, &plan, places, pool_before, s.approved, s.over_limit);
     require("ins_claim", &input.id, "claim")
+}
+
+/// Tell the employee when a decision takes them past 75% of their limit, or past the limit. Best effort: a missing mail
+/// setup or an employee with no login must not undo the decision.
+fn warn_about_limit(claim: &Record, plan: &Record, places: u32, before: Decimal, approved: Decimal, over: Decimal) {
+    let _ = (|| -> Result<()> {
+        let limit = decimal_of(plan, "member_limit", places)?;
+        let quarter_short = limit.times_ratio(3, 4)?;
+        let after = before + approved;
+        let kind = if over > Decimal::zero(places) {
+            "over"
+        } else if before < quarter_short && after >= quarter_short {
+            "near"
+        } else {
+            return Ok(());
+        };
+        let who = employee(text(claim, "employee").unwrap_or_default())?;
+        let currency = text(plan, "currency").unwrap_or_default();
+        let (title, body) = if kind == "over" {
+            ("Insurance limit exceeded".to_string(), format!("Your medical insurance limit of {limit} {currency} (shared with your dependants) is used up. This claim went {over} {currency} past it. It was approved and the excess is recorded."))
+        } else {
+            ("75% of your insurance limit is used".to_string(), format!("You and your dependants have used {after} of your {limit} {currency} medical insurance limit for the policy year."))
+        };
+        events::emit("insurance_limit_warning", &json!({ "employee": claim["employee"], "kind": kind, "used": after, "limit": limit, "currency": currency }))?;
+        let link = format!("/hr/employees/{}?tab=pay-benefits", text(claim, "employee").unwrap_or_default().rsplit(':').next().unwrap_or_default());
+        if let Some(user) = text(&who, "user").filter(|u| !u.is_empty()) {
+            let _ = Notification::new(title.clone()).body(body.clone()).link(link).level(Level::Warning).to(Audience::Actors(vec![user.to_string()])).send();
+        }
+        if let Some(address) = text(&who, "work_email").filter(|a| a.contains('@')) {
+            let _ = communication::email([address]).subject(&title).text(&body).send();
+        }
+        Ok(())
+    })();
 }
 
 fn cancel(input: Id) -> Result<Record> {
@@ -296,7 +335,7 @@ fn cancel(input: Id) -> Result<Record> {
     db::update("ins_claim", &input.id, &json!({ "state": "cancelled" }))?.ok_or_else(|| Error::msg("the claim is gone"))
 }
 
-/// What is left of a member's limit and deductible in the policy year.
+/// What is left of the employee's limit and deductible in the policy year, dependants included.
 fn utilisation(input: UtilisationIn) -> Result<Value> {
     let enrolment = require("ins_enrolment", &input.enrolment, "enrolment")?;
     let who = text(&enrolment, "employee").unwrap_or_default().to_string();
@@ -306,16 +345,17 @@ fn utilisation(input: UtilisationIn) -> Result<Value> {
     let plan = plan_of_policy(&policy)?;
     let places = currency_places(text(&plan, "currency").unwrap_or_default())?;
     let enrolments = enrolments_of_policy(&policy_id, &who)?;
-    let spent = used(&enrolments, input.member.as_deref(), None, places)?;
+    let spent = used(&enrolments, None, None, places)?;
     let limit = decimal_of(&plan, "member_limit", places)?;
     let deductible = decimal_of(&plan, "deductible", places)?;
     let mut left = limit - spent.approved;
     if left.is_negative() {
         left = Decimal::zero(places);
     }
+    let over = if spent.approved > limit { spent.approved - limit } else { Decimal::zero(places) };
     let rate = if limit.is_zero() { Decimal::zero(2) } else { spent.approved.times(Decimal::whole(100, 0)?, places)?.div(limit, 2)? };
     Ok(json!({
-        "policy": policy_id, "member": input.member, "limit": limit, "used": spent.approved, "remaining": left,
+        "policy": policy_id, "member": input.member, "limit": limit, "used": spent.approved, "remaining": left, "over_limit": over, "status": if over > Decimal::zero(places) { "Over limit" } else if rate >= Decimal::whole(75, 2)? { "75% used" } else { "OK" },
         "deductible": deductible, "deductible_used": spent.deductible, "utilisation_percent": rate, "currency": plan["currency"],
     }))
 }
@@ -346,7 +386,7 @@ fn summary(input: ForEmployee) -> Result<Vec<Value>> {
             let u = utilisation(UtilisationIn { enrolment: enrolment.clone(), member: Some(id_of(&m)?.to_string()) })?;
             out.push(json!({
                 "enrolment": enrolment, "enrolment_key": enrolment.rsplit(':').next().unwrap_or(&enrolment), "policy": policy["number"], "plan": plan["name"], "member": m["name"], "relationship": m["relationship"],
-                "limit": u["limit"], "used": u["used"], "remaining": u["remaining"], "utilisation_percent": u["utilisation_percent"], "currency": u["currency"],
+                "limit": u["limit"], "used": u["used"], "remaining": u["remaining"], "over_limit": u["over_limit"], "status": u["status"], "utilisation_percent": u["utilisation_percent"], "currency": u["currency"],
             }));
         }
     }
@@ -409,7 +449,7 @@ handler! {
     }
 
     fn get_insurance_claim(input: Id) -> Record {
-        let row = db::find::<Record>("ins_claim").filter("id", input.id.as_str()).expand("lines").first()?.ok_or_else(|| Error::msg("there is no such claim"))?;
+        let row = with_children("ins_claim", &input.id, "lines", "there is no such claim")?;
         require_self_or_staff(text(&row, "employee").unwrap_or_default())?;
         Ok(row)
     }

@@ -1,3 +1,11 @@
 <page extends="/hr/employees/{id}" roles="ins_admin,ins_reviewer" title="Pay &amp; benefits" section="Insurance" params="employee={id}" sort="85">
+  <modal title="Create a dependant" label="Create a dependant">
+    <view type="form" function="create_dependant_and_cover" submit="Create" success="Dependant created and covered">
+      <field name="name" label="Name" required="true"/>
+      <field name="relationship" label="Relationship" fieldType="selection" options="spouse, child, parent, other" required="true"/>
+      <field name="date_of_birth" label="Date of birth" fieldType="date"/>
+      <field name="phone" label="Phone"/>
+    </view>
+  </modal>
   <use component="insurance_panel"/>
 </page>

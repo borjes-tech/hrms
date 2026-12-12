@@ -17,6 +17,6 @@
     <actions>
       <action name="retire" label="Retire" function="retire_rule_pack" confirm="Retire this pack? Structures that use it keep working." danger="true"/>
     </actions>
-    <empty title="No rule packs" description="Shipped packs load when payroll is installed or upgraded; use Load shipped packs to load them now."/>
+    <empty title="No rule packs" description="Only the packs of the country of the company you work in are shown. Set a country on the company, or switch company; use Load shipped packs to load them now."/>
   </view>
 </page>

@@ -12,6 +12,11 @@
       <field name="allow_unverified_rules" label="Allow unverified rule packs (test only)" fieldType="boolean"/>
       <field name="email_payslip" label="Tell employees when a payslip is ready" fieldType="boolean"/>
     </group>
+    <group title="Approving pay runs" cols="2">
+      <field name="required_approvals" label="Approvals needed (1 or 2)" fieldType="integer" help="With 2, two different people must approve before a run counts as approved. Neither can be the person who made it."/>
+      <field name="approver_cannot_pay" label="The approver cannot also record the payment" fieldType="boolean"/>
+      <field name="approver_users" label="Only these people may approve" fieldType="many2many" source="list_payroll_approver_pool" optionLabel="display_name" entity="members" colspan="2" help="Leave empty to let anyone with the payroll approver role approve."/>
+    </group>
     <group title="Paying account (bank file)" cols="2">
       <field name="payer_name" label="Company name"/>
       <field name="payer_iban" label="IBAN"/>

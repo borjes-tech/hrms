@@ -21,6 +21,10 @@ fn description(row: &Record) -> Value {
 fn pack(id: &str) -> Result<(Record, Value)> {
     require_payroll_staff()?;
     let row = require("pay_rule_pack", id, "rule pack")?;
+    // The same packs the lists show: a pack of another company's country is not opened by its address either.
+    if crate::setup::working_country()?.as_deref() != text(&row, "country").map(str::to_lowercase).as_deref() {
+        return Err(Error::msg("this rule pack is not for the country of the company you work in"));
+    }
     let described = description(&row);
     Ok((row, described))
 }
@@ -63,7 +67,11 @@ fn manifest() -> Result<Vec<Value>> {
 
 fn list() -> Result<Vec<Value>> {
     require_payroll_staff()?;
-    let rows: Vec<Record> = db::find("pay_rule_pack").order_by("pack_id").limit(200).all()?;
+    // Only the packs of the country of the company the person works in; none while it has no country.
+    let rows: Vec<Record> = match crate::setup::working_country()? {
+        Some(code) => db::find("pay_rule_pack").filter("country", code.as_str()).order_by("pack_id").limit(200).all()?,
+        None => Vec::new(),
+    };
     Ok(rows
         .iter()
         .map(|row| {
@@ -89,6 +97,16 @@ fn detail(input: Id) -> Result<Value> {
         explanation.push_str("\n\n**Figures:**\n");
         for (name, value) in constants {
             explanation.push_str(&format!("\n- {name}: {}", constant_text(value)));
+        }
+    }
+    for (name, option) in described["options"].as_object().into_iter().flatten() {
+        let default = option["default"].as_str().unwrap_or_default();
+        explanation.push_str(&format!("\n\n**Choice `{name}`:** {} (a structure picks one)\n", option["label"].as_str().unwrap_or_default()));
+        for (pick, choice) in option["choices"].as_object().into_iter().flatten() {
+            let sets: Vec<String> = choice["constants"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}")).collect();
+            let source = choice["source_ref"].as_str().map(|s| format!("; source: {s}")).unwrap_or_default();
+            let mark = if pick == default { " (default)" } else { "" };
+            explanation.push_str(&format!("\n- `{pick}`{mark}: {} ({}{source})", choice["label"].as_str().unwrap_or_default(), sets.join(", ")));
         }
     }
     if row["verified"] != json!(true) {
@@ -154,7 +172,8 @@ fn tests(input: Id) -> Result<Vec<Value>> {
         .flatten()
         .enumerate()
         .map(|(i, t)| {
-            let inputs: Vec<String> = t["inputs"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}")).collect();
+            let options = t["options"].as_object().into_iter().flatten().map(|(k, v)| format!("{k}: {}", v.as_str().unwrap_or_default()));
+            let inputs: Vec<String> = options.chain(t["inputs"].as_object().into_iter().flatten().map(|(k, v)| format!("{k} = {v}"))).collect();
             json!({ "id": i, "name": t["name"], "inputs": inputs.join(", "), "expect": t["expect"], "origin": t["origin"].as_str().unwrap_or("not stated") })
         })
         .collect())

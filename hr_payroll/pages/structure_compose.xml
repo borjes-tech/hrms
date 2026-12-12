@@ -1,0 +1,20 @@
+<page route="/hr/config/payroll/structures/compose" title="New structure from a tax slab" menu="false" icon="layers" roles="hr_payroll.payroll_admin">
+  <view type="form" function="compose_structure_from_form" submit="Create" success="Structure created" redirect="/hr/config/payroll/structures/{id}">
+    <group title="Structure" cols="2">
+      <field name="code" label="Code" required="true" help="Short and stable, such as GM-STAFF. A change later is a new version of the same code."/>
+      <field name="version" label="Version" required="true" help="Such as 2025-01."/>
+      <field name="name" label="Name" required="true"/>
+      <field name="currency" label="Currency" required="true" help="The slab's currency, such as GMD."/>
+      <field name="components" label="Components" fieldType="many2many" source="list_pay_components" optionLabel="code" entity="components" required="true" colspan="2" help="In the order their formulas need: basic pay first, then what reads it. A tax component reads the slab by its constant name, such as bracket(taxable * periods_per_year, paye_table)."/>
+    </group>
+    <group title="Tax slab" cols="2">
+      <field name="slab" label="Slab" fieldType="many2one" source="list_tax_slabs" optionLabel="code" entity="slabs" required="true" help="Its bands become a table the formulas read. The edition in force on the day below is copied into the structure."/>
+      <field name="constant" label="Constant name" required="true" help="Lower-case letters, digits and _, such as paye_table. A standard deduction is added as <name>_standard_deduction."/>
+      <field name="on" label="Slab in force on" fieldType="date" help="Default today."/>
+    </group>
+    <group title="More" cols="2">
+      <field name="extra_inputs" label="Extra inputs" help="Names the formulas read that no component declares, separated by commas."/>
+      <field name="negative_net" label="When deductions exceed pay" fieldType="selection" options="Fail the person's pay, Hold net pay at zero, Allow negative pay"/>
+    </group>
+  </view>
+</page>

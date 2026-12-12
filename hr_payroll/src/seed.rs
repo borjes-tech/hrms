@@ -1,7 +1,7 @@
 //! The rule packs shipped with the plugin: `assets/rule_packs.zip`, built into the plugin and loaded into
 //! `pay_rule_pack` when the plugin is installed or upgraded.
 //!
-//! Layout of the zip: `<country>/<name>.cel` (the expression) beside `<country>/<name>.json` (the description,
+//! Layout of the zip: `<country>/<name>.sfl` (the expression) beside `<country>/<name>.json` (the description,
 //! with its own tests). The archive is stored without compression, so the plugin needs no decompressor
 //! (`scripts/pack_zip.py` in the tax rules repository makes it). A pack whose id is already there is left
 //! alone: an edition is never changed, a new edition has a new id. A pack that fails its own tests is
@@ -59,6 +59,18 @@ pub(crate) fn unzip_stored(bytes: &[u8]) -> Result<BTreeMap<String, String>> {
     Ok(files)
 }
 
+/// The CSV files a pack declares in `reference_tables`, from the archive: they sit beside the pack's own files.
+fn tables_of(description: &Value, pack_file: &str, files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let folder = pack_file.rsplit_once('/').map_or("", |(folder, _)| folder);
+    description["reference_tables"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, decl)| decl["file"].as_str())
+        .filter_map(|file| files.get(&format!("{folder}/{file}")).map(|csv| (file.to_string(), csv.clone())))
+        .collect()
+}
+
 /// Most packs stored in one call: each is parsed and run against its own tests, and a call has a fixed fuel
 /// budget (a fresh install of 34 ran out at about 30). The rest are queued as another call.
 const PER_CALL: usize = 15;
@@ -68,8 +80,8 @@ fn seed() -> Result<Value> {
     let files = unzip_stored(BUNDLE)?;
     let (mut added, mut kept, mut failed) = (Vec::new(), Vec::new(), Vec::new());
     let mut more = false;
-    for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".cel")) {
-        let meta = format!("{}.json", name.trim_end_matches(".cel"));
+    for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
+        let meta = format!("{}.json", name.trim_end_matches(".sfl"));
         let Some(description) = files.get(&meta) else {
             failed.push(json!({ "pack": name, "error": "no description beside it" }));
             continue;
@@ -90,7 +102,8 @@ fn seed() -> Result<Value> {
             more = true;
             break;
         }
-        match crate::setup::store_pack(parsed, expression.clone()) {
+        let tables = tables_of(&parsed, name, &files);
+        match crate::setup::store_pack(parsed, expression.clone(), tables) {
             Ok(row) => added.push(text(&row, "pack_id").unwrap_or(&id).to_string()),
             Err(e) => failed.push(json!({ "pack": id, "error": e.to_string() })),
         }
@@ -108,10 +121,10 @@ mod tests {
     #[test]
     fn the_shipped_archive_reads_and_every_pack_has_a_description() -> Result<()> {
         let files = unzip_stored(BUNDLE)?;
-        let cel: Vec<&String> = files.keys().filter(|n| n.ends_with(".cel")).collect();
+        let cel: Vec<&String> = files.keys().filter(|n| n.ends_with(".sfl")).collect();
         assert!(!cel.is_empty(), "the archive holds no pack");
         for name in cel {
-            assert!(files.contains_key(&format!("{}.json", name.trim_end_matches(".cel"))), "{name} has no description");
+            assert!(files.contains_key(&format!("{}.json", name.trim_end_matches(".sfl"))), "{name} has no description");
         }
         Ok(())
     }
@@ -119,9 +132,12 @@ mod tests {
     #[test]
     fn every_shipped_pack_passes_its_own_tests() -> Result<()> {
         let files = unzip_stored(BUNDLE)?;
-        for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".cel")) {
-            let description = &files[&format!("{}.json", name.trim_end_matches(".cel"))];
-            let pack = sp_engine::RulePack::parse(description, expression).map_err(Error::msg)?;
+        for (name, expression) in files.iter().filter(|(n, _)| n.ends_with(".sfl")) {
+            let description = &files[&format!("{}.json", name.trim_end_matches(".sfl"))];
+            let mut pack = sp_engine::RulePack::parse(description, expression).map_err(|e| Error::msg(e.to_string()))?;
+            let parsed: Value = serde_json::from_str(description)?;
+            pack.load_tables(|file| tables_of(&parsed, name, &files).get(file).map(|csv| csv.as_bytes().to_vec()).ok_or_else(|| format!("{file} is not in the archive")))
+                .map_err(|e| Error::msg(e.to_string()))?;
             let results = pack.run_tests();
             assert!(!results.is_empty(), "{name} has no tests");
             for (test, outcome) in results {

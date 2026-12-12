@@ -74,6 +74,24 @@
       "label": "%payer_bic%",
       "type": "string",
       "max_length": 120
+    },
+    {
+      "id": "fld_ke6p6zwhbotyz7klo5vb",
+      "name": "approver_users",
+      "label": "%approver_users%",
+      "type": "json"
+    },
+    {
+      "id": "fld_hk5q3n27i3dn3erka4li",
+      "name": "approver_cannot_pay",
+      "label": "%approver_cannot_pay%",
+      "type": "bool"
+    },
+    {
+      "id": "fld_u5er6rlehno4iiz64w3h",
+      "name": "required_approvals",
+      "label": "%required_approvals%",
+      "type": "int"
     }
   ]
 }

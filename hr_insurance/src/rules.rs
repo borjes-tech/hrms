@@ -1,7 +1,7 @@
 //! The insurance arithmetic and eligibility rules, with nothing read from a database.
 //!
 //! One implementation of "what does the insurer pay": deductible first, then the member's share (copay) of the
-//! rest, then the member's remaining limit for the policy year as a ceiling. Every amount a claim shows is the
+//! rest. The limit is not a ceiling: what goes past it is approved all the same and recorded as `over_limit`. Every amount a claim shows is the
 //! result of `settle`, so the numbers can be checked here without a database.
 
 use aether_sdk::dates::{age_on, NaiveDate};
@@ -14,6 +14,8 @@ pub struct Settlement {
     pub deductible: Decimal,
     pub copay: Decimal,
     pub approved: Decimal,
+    /// What the claim takes the employee past the limit. It is still approved; this records it.
+    pub over_limit: Decimal,
 }
 
 /// `claimed`: the sum of the claim's lines. `deductible_left`: what remains of the plan's deductible for this
@@ -32,8 +34,8 @@ pub fn settle(claimed: Decimal, deductible_left: Decimal, copay_percent: Decimal
     let after = claimed.checked_sub(deductible)?;
     let copay = after.times(copay_percent, scale + copay_percent.scale())?.div(Decimal::whole(100, 0)?, scale)?.round_to(scale);
     let payable = after.checked_sub(copay)?;
-    let approved = if payable < limit_left { payable } else { limit_left };
-    Ok(Settlement { deductible, copay, approved })
+    let over_limit = if payable > limit_left { payable.checked_sub(limit_left)? } else { Decimal::zero(scale) };
+    Ok(Settlement { deductible, copay, approved: payable, over_limit })
 }
 
 /// Splits a premium into (employee, employer) shares; the employee pays what rounding leaves, so the two always
@@ -160,15 +162,15 @@ mod tests {
     }
 
     #[test]
-    fn the_limit_caps_what_is_paid() {
+    fn going_past_the_limit_is_paid_and_recorded() {
         let s = settle(d("1000.00"), d("0.00"), d("0"), d("250.00")).unwrap();
-        assert_eq!(s.approved, d("250.00"));
+        assert_eq!((s.approved, s.over_limit), (d("1000.00"), d("750.00")));
     }
 
     #[test]
     fn nothing_is_left_when_the_limit_is_used() {
         let s = settle(d("100.00"), d("0.00"), d("0"), d("-5.00")).unwrap();
-        assert_eq!(s.approved, d("0.00"));
+        assert_eq!((s.approved, s.over_limit), (d("100.00"), d("100.00")));
     }
 
     #[test]

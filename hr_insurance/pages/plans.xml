@@ -5,7 +5,7 @@
       <column field="name" label="Name"/>
       <column field="insurer" label="Insurer"/>
       <column field="coverage_type" label="Type" fieldType="badge"/>
-      <column field="member_limit" label="Limit per person"/>
+      <column field="member_limit" label="Limit per employee (shared with dependants)"/>
       <column field="premium_amount" label="Premium"/>
       <column field="premium_period" label="Per"/>
     </columns>

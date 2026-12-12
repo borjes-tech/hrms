@@ -15,3 +15,5 @@ mod run;
 mod seed;
 mod setup;
 mod simulate;
+mod slab_view;
+mod structure_form;

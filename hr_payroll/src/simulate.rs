@@ -45,18 +45,13 @@ fn simulate(input: Simulate) -> Result<Value> {
         variables.insert(declared.to_string(), value);
     }
     let slip = compiled
-        .run(&PayInput { employee_id: "simulation".into(), variables }, false)
+        .run(&PayInput::new("simulation", variables))
         .map_err(|e| Error::msg(e.to_string()))?;
     let lines: Vec<Value> = slip
         .lines
         .iter()
         .map(|l| {
-            let kind = match l.kind {
-                sp_engine::Kind::Earning => "earning",
-                sp_engine::Kind::Deduction => "deduction",
-                sp_engine::Kind::Employer => "employer",
-                sp_engine::Kind::Info => "info",
-            };
+            let kind = l.kind.tag();
             json!({ "id": l.id, "label": l.label, "kind": kind, "amount": l.amount.to_string() })
         })
         .collect();

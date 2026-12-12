@@ -5,6 +5,13 @@
     <filter field="status" label="Status" options="active,probation,on_leave,suspended,resigned,terminated,retired,deceased"/>
     <groupby field="department" label="Department" source="list_departments"/>
     <groupby field="status" label="Status"/>
+    <groupby field="job" label="Job" source="list_jobs"/>
+    <groupby field="position" label="Position" source="list_positions"/>
+    <groupby field="manager" label="Reports to"/>
+    <groupby field="employment_type" label="Type"/>
+    <groupby field="gender" label="Gender"/>
+    <groupby field="work_location" label="Work location"/>
+    <groupby field="company" label="Company"/>
     <columns>
       <column field="image" label="" fieldType="image"/>
       <column field="employee_no" label="No." sortable="true"/>

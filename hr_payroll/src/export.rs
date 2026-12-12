@@ -63,7 +63,7 @@ fn register(input: RunExport) -> Result<Value> {
     let run = require("pay_run", &input.run, "run")?;
     let attempt = run.get("attempt").and_then(Value::as_i64).unwrap_or(0);
     let slips: Vec<Record> = db::find::<Record>("payslip")
-        .filter("run", input.run.as_str())
+        .filter("run", text(&run, "id").unwrap_or(input.run.as_str()))
         .filter("attempt", attempt)
         .order_by("employee_name")
         .limit(1000)
@@ -83,6 +83,23 @@ fn mine(input: MineExport) -> Result<Value> {
     report::export(&json!({ "format": format_of(&input.format), "title": "My payslips", "columns": slip_columns(), "rows": rows }))
 }
 
+/// A payslip's lines as `{label, kind, amount}`. Payslips keep only amounts, in the order of their structure's
+/// components; the structure supplies the rest.
+pub(crate) fn expanded_lines(slip: &Record) -> Result<Vec<Value>> {
+    let stored: Vec<Value> = crate::rules::stored_lines(slip.get("lines").unwrap_or(&Value::Null));
+    let components: Vec<Value> = if stored.iter().any(Value::is_string) {
+        let structure = db::find::<Record>("pay_structure")
+            .filter("code", text(slip, "structure_code").unwrap_or_default())
+            .filter("version", text(slip, "structure_version").unwrap_or_default())
+            .first()?
+            .ok_or_else(|| Error::msg("the structure of this payslip is gone"))?;
+        structure["definition"]["components"].as_array().cloned().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    crate::rules::expand_lines(&stored, &components)
+}
+
 /// One payslip, line by line. Staff may export any; everyone else only their own.
 fn one(input: SlipExport) -> Result<Value> {
     let slip = require("payslip", &input.id, "payslip")?;
@@ -96,19 +113,7 @@ fn one(input: SlipExport) -> Result<Value> {
     rows.push(json!({ "label": "Employee", "kind": "", "amount": slip.get("employee_name").cloned().unwrap_or(Value::Null) }));
     rows.push(json!({ "label": "Period", "kind": "", "amount": period }));
     rows.push(json!({ "label": "Structure", "kind": "", "amount": format!("{} {}", text(&slip, "structure_code").unwrap_or(""), text(&slip, "structure_version").unwrap_or("")) }));
-    let stored: Vec<Value> = crate::rules::stored_lines(slip.get("lines").unwrap_or(&Value::Null));
-    // Payslips keep only amounts, in the order of their structure's components; the structure supplies the rest.
-    let components: Vec<Value> = if stored.iter().any(Value::is_string) {
-        let structure = db::find::<Record>("pay_structure")
-            .filter("code", text(&slip, "structure_code").unwrap_or_default())
-            .filter("version", text(&slip, "structure_version").unwrap_or_default())
-            .first()?
-            .ok_or_else(|| Error::msg("the structure of this payslip is gone"))?;
-        structure["definition"]["components"].as_array().cloned().unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    for line in crate::rules::expand_lines(&stored, &components)? {
+    for line in expanded_lines(&slip)? {
         let label = ["label", "name", "code"].iter().find_map(|k| line.get(*k).and_then(Value::as_str)).unwrap_or("");
         rows.push(json!({
             "label": label,

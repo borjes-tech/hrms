@@ -622,9 +622,30 @@ fn approve(input: Id) -> Result<Record> {
             unverified.join(", ")
         )));
     }
+    let off_table = off_reference_tables(&run)?;
+    if !off_table.is_empty() {
+        return Err(Error::msg(format!("this run cannot be approved: {}", off_table.join("; "))));
+    }
     let who = actor()?;
     if who.is_some() && who.as_deref() == text(&run, "created_by") {
         return Err(Error::msg("someone other than the person who made the run approves it"));
+    }
+    let policy = crate::setup::approval_policy()?;
+    let same = |a: &str, b: &str| a.rsplit(':').next() == b.rsplit(':').next();
+    if let Some(me) = who.as_deref() {
+        if !policy.approvers.is_empty() && !policy.approvers.iter().any(|n| same(n, me)) {
+            return Err(Error::msg("only the people named in the payroll settings approve runs"));
+        }
+        if policy.required >= 2 {
+            match text(&run, "first_approved_by") {
+                None => {
+                    // The first of two approvals: recorded, the run stays calculated until a different person agrees.
+                    return db::update::<Record>("pay_run", &input.id, &json!({ "first_approved_by": me }))?.ok_or_else(|| Error::msg("the run is gone"));
+                }
+                Some(first) if same(first, me) => return Err(Error::msg("this run needs a second approval from a different person")),
+                Some(_) => {}
+            }
+        }
     }
     let totals: Totals = serde_json::from_value(run["totals"].clone()).map_err(|e| Error::msg(format!("totals: {e}")))?;
     let today = format_date(today_date()?);
@@ -685,6 +706,45 @@ fn unverified_packs(run: &Record) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// The pay-run gate: for each rule pack of this run's structures that declares a reference table with `enforce` on, the way
+/// the structure works the rule out (its recorded options) must agree with the authority's printed table within the
+/// pack's own tolerance. Says what differs; empty when nothing is enforced or everything agrees.
+fn off_reference_tables(run: &Record) -> Result<Vec<String>> {
+    let filter = Filter::eq("run", id_of(run)?).and(Filter::eq("attempt", int(run, "attempt")));
+    let groups = db::find::<Record>("payslip").matching(filter).aggregate(&["structure_code", "structure_version"], &[("people", aether_sdk::db::Figure::sum("gross"))])?;
+    let mut out: Vec<String> = Vec::new();
+    for group in groups {
+        for used in crate::setup::packs_of(group["structure_code"].as_str().unwrap_or_default(), group["structure_version"].as_str().unwrap_or_default())? {
+            let Some(id) = used["pack"].as_str() else { continue };
+            if used["tables"].as_object().is_none_or(|t| t.is_empty()) {
+                continue;
+            }
+            let record = db::find::<Record>("pay_rule_pack").filter("pack_id", id).first()?.ok_or_else(|| Error::msg(format!("the rule pack `{id}` is gone")))?;
+            let mut pack = sp_engine::RulePack::parse(&record["description"].to_string(), text(&record, "expression").unwrap_or_default()).map_err(|e| Error::msg(e.to_string()))?;
+            let enforced: Vec<String> = pack.info.reference_tables.iter().filter(|(_, d)| d.check.as_ref().is_some_and(|c| c.enforce)).map(|(n, _)| n.clone()).collect();
+            if enforced.is_empty() {
+                continue;
+            }
+            crate::setup::load_pack_tables(&mut pack, &record["tables"])?;
+            let options: std::collections::BTreeMap<String, String> = serde_json::from_value(used["options"].clone()).unwrap_or_default();
+            for name in enforced {
+                let report = pack.check_table_as(&name, &options).map_err(|e| Error::msg(e.to_string()))?;
+                if !report.differences.is_empty() {
+                    let first = &report.differences[0];
+                    let message = format!(
+                        "`{id}` as chosen differs from the printed table `{name}` in {} row(s), for example up to {}: the table says {}, the rule gives {}. Choose the way that reads the table, or ask whoever owns the pack",
+                        report.differences.len(), first.to, first.table, first.computed
+                    );
+                    if !out.contains(&message) {
+                        out.push(message);
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The currency of a run's payslips (one structure currency per run in this version).
 fn currency_of(run: &Record) -> Result<Value> {
     let slip: Option<Record> = db::find("payslip").filter("run", text(run, "id").unwrap_or_default()).filter("attempt", int(run, "attempt")).first()?;
@@ -709,6 +769,15 @@ fn record_payment(input: Payment) -> Result<Record> {
     if input.reference.trim().is_empty() {
         return Err(Error::msg("give the payment's reference"));
     }
+    if crate::setup::approval_policy()?.approver_cannot_pay {
+        let me = actor()?;
+        let approvers = [text(&run, "approved_by"), text(&run, "first_approved_by")];
+        if let Some(me) = me.as_deref() {
+            if approvers.iter().flatten().any(|a| a.rsplit(':').next() == me.rsplit(':').next()) {
+                return Err(Error::msg("the person who approved this run cannot also record its payment (a payroll setting)"));
+            }
+        }
+    }
     let paid = db::update::<Record>("pay_run", &input.id, &json!({ "status": "paid", "payment_ref": input.reference, "paid_on": format_date(today_date()?) }))?.ok_or_else(|| Error::msg("the run is gone"))?;
     // A correction is paid as the difference to the run it corrects.
     let net = match text(&run, "net_difference") {
@@ -723,10 +792,11 @@ fn progress(input: Id) -> Result<Value> {
     require_payroll_staff()?;
     let run = require("pay_run", &input.id, "run")?;
     let attempt = int(&run, "attempt");
-    let plans: Vec<Record> = db::find("pay_plan").filter("run", input.id.as_str()).filter("attempt", attempt).limit(1000).omit(&["jobs"]).all()?;
-    let done = db::count("pay_batch", Filter::eq("run", input.id.as_str()).and(Filter::eq("attempt", attempt)))?;
-    let slips = db::count("payslip", Filter::eq("run", input.id.as_str()).and(Filter::eq("attempt", attempt)))?;
-    let errors = db::count("pay_error", Filter::eq("run", input.id.as_str()).and(Filter::eq("attempt", attempt)))?;
+    let run_id = text(&run, "id").unwrap_or(input.id.as_str()).to_string();
+    let plans: Vec<Record> = db::find("pay_plan").filter("run", run_id.as_str()).filter("attempt", attempt).limit(1000).omit(&["jobs"]).all()?;
+    let done = db::count("pay_batch", Filter::eq("run", run_id.as_str()).and(Filter::eq("attempt", attempt)))?;
+    let slips = db::count("payslip", Filter::eq("run", run_id.as_str()).and(Filter::eq("attempt", attempt)))?;
+    let errors = db::count("pay_error", Filter::eq("run", run_id.as_str()).and(Filter::eq("attempt", attempt)))?;
     Ok(json!({
         "status": run["status"], "attempt": attempt, "planning_done": run["planning_done"], "pages": plans.len(),
         "batches_expected_so_far": plans.iter().map(|p| int(p, "batches")).sum::<i64>(), "batches_done": done, "payslips": slips, "errors": errors,
@@ -824,7 +894,9 @@ handler! {
     fn list_payslips(input: Slips) -> Value {
         require_payroll_staff()?;
         let run = require("pay_run", &input.run, "run")?;
-        let all = Filter::eq("run", input.run.as_str()).and(Filter::eq("attempt", int(&run, "attempt")));
+        // The page passes only the part of the id after the colon; filter on the full id.
+        let run_id = text(&run, "id").unwrap_or(input.run.as_str()).to_string();
+        let all = Filter::eq("run", run_id.as_str()).and(Filter::eq("attempt", int(&run, "attempt")));
         let total = db::count("payslip", all.clone())?;
         let filter = match &input.after {
             Some(after) => all.and(Filter::gt("employee", after.as_str())),
@@ -842,7 +914,7 @@ handler! {
     fn list_pay_errors(input: Id) -> Vec<Record> {
         require_payroll_staff()?;
         let run = require("pay_run", &input.id, "run")?;
-        db::find("pay_error").filter("run", input.id.as_str()).filter("attempt", int(&run, "attempt")).limit(200).all()
+        db::find("pay_error").filter("run", text(&run, "id").unwrap_or(input.id.as_str())).filter("attempt", int(&run, "attempt")).limit(200).all()
     }
 
     /// The caller's own payslips of approved runs.

@@ -2,7 +2,7 @@
 name = "hr_payroll"
 icon_path = "assets/logo.svg"
 label = "Payroll"
-version = "0.1.3"
+version = "0.1.4"
 description = "Pay runs calculated by the Swift payroll engine in parallel batches, approved by a second person."
 long_description = """
 A salary structure is a list of components with exact-decimal formulas (the Swift payroll engine): earnings,
@@ -135,6 +135,26 @@ description = "A payslip explained line by line: what each earning and deduction
 function = "explain_payslip"
 schema = { type = "object", properties = { id = { type = "string", description = "The payslip's id, from my_payslips" } }, required = ["id"] }
 
-# Each record belongs to the company it was made in (the `company` plugin provides the scope).
+# Each record belongs to the company it was made in (the `company` plugin provides the scope), except the rule
+# packs: they are the law, one copy for every company of the organization, loaded once on install and upgrade.
 [data]
 isolation = "company.company"
+applies_to_models = [
+  "counter",
+  "pay_approval_request",
+  "pay_assignment",
+  "pay_batch",
+  "pay_component",
+  "pay_error",
+  "pay_exemption_category",
+  "pay_exemption_declaration",
+  "pay_input",
+  "pay_other_income",
+  "pay_period",
+  "pay_plan",
+  "pay_run",
+  "pay_setting",
+  "pay_structure",
+  "pay_tax_slab",
+  "payslip",
+]

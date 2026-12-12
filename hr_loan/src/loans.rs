@@ -841,7 +841,10 @@ handler! {
     /// One person's loans, for the tab on their employee page.
     fn employee_loans(input: Person) -> Vec<Record> {
         require_admin()?;
-        db::find("loan").filter("employee", input.employee.as_str()).order_by("-first_due").limit(200).all()
+        // The employee page passes only the part of the id after the colon.
+        let who: Option<Record> = plugins::call("hr", "get_employee", &json!({ "id": input.employee }))?;
+        let Some(who) = who else { return Ok(Vec::new()) };
+        db::find("loan").filter("employee", text(&who, "id").unwrap_or_default()).order_by("-first_due").limit(200).all()
     }
 
     fn my_loans(_: Empty) -> Vec<Record> {

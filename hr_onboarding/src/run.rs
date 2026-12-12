@@ -589,6 +589,12 @@ struct Mine {
     include_done: bool,
 }
 
+/// The employee page passes only the part of the id after the colon; `hr` answers to both forms.
+fn full_employee_id(id: &str) -> Result<String> {
+    let found: Option<Record> = plugins::call("hr", "get_employee", &json!({ "id": id }))?;
+    Ok(found.and_then(|r| r.get("id").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| id.to_string()))
+}
+
 handler! {
     /// Start onboarding for a person: the best template unless one is named.
     fn start_onboarding(input: Begin) -> Record {
@@ -633,6 +639,7 @@ handler! {
         let mut find = db::find::<Record>("ob_run").order_by("-anchor_date").limit(500);
         for (field, value) in [("kind", &input.kind), ("status", &input.status), ("employee", &input.employee)] {
             if let Some(value) = value {
+                let value = if field == "employee" { full_employee_id(value)? } else { value.to_string() };
                 find = find.filter(field, value.as_str());
             }
         }

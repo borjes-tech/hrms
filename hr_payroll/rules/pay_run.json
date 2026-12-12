@@ -47,6 +47,7 @@
         "totals",
         "created_by",
         "approved_by",
+        "first_approved_by",
         "error_count",
         "group",
         "payment_ref",

@@ -1,0 +1,31 @@
+<page route="/hr/config/payroll/tax-slabs/{id}" title="Tax slab" model="pay_tax_slab" menu="false" icon="percent" roles="hr_payroll.payroll_admin,hr_payroll.payroll_clerk,hr_payroll.payroll_approver,hr_payroll.payroll_finance">
+  <view type="form" source="get_tax_slab" function="update_tax_slab" submit="Save the end date" success="Saved" redirect="/hr/config/payroll/tax-slabs">
+    <header>
+      <button label="Retire" function="retire_tax_slab" confirm="Retire this slab? Structures made from it keep their copy; no new structure can use it." danger="true" showWhen="can_edit=true"/>
+    </header>
+    <group title="Slab" cols="3">
+      <field name="code" label="Code" readonly="true"/>
+      <field name="name" label="Name" readonly="true"/>
+      <field name="regime" label="Regime" readonly="true"/>
+      <field name="currency" label="Currency" readonly="true"/>
+      <field name="standard_deduction" label="Standard deduction (a year)" readonly="true"/>
+      <field name="is_active" label="Active" fieldType="bool" readonly="true"/>
+      <field name="valid_from" label="Valid from" fieldType="date" readonly="true"/>
+      <field name="valid_to" label="Valid to" fieldType="date" help="Set the last day to end this edition, so next year's slab with the same code can start. Clear it to keep the edition open-ended."/>
+    </group>
+    <group title="What it holds" cols="1">
+      <field name="summary" label="Summary" readonly="true"/>
+    </group>
+  </view>
+  <group title="Bands (yearly amounts)" cols="1">
+    <view type="list" source="list_tax_slab_bands">
+      <columns>
+        <column field="from" label="From"/>
+        <column field="to" label="Up to"/>
+        <column field="rate" label="Rate"/>
+        <column field="tax_at_top" label="Tax owed at the top of the band"/>
+      </columns>
+      <empty title="No bands" description="This slab holds no bands."/>
+    </view>
+  </group>
+</page>

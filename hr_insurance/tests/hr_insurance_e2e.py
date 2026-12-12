@@ -138,7 +138,7 @@ second = emp_a.call("submit_insurance_claim", {"enrolment": enr_a["id"], "provid
 capped = rev.call("approve_insurance_claim", {"id": second["id"]})
 consumed = [x for x in rev.call("list_preauthorisations") if x["id"] == pre["id"]]
 check("the preauthorisation was consumed by the approved amount", consumed and d(consumed[0]["consumed_amount"]) == Decimal("810.00"), consumed)
-check("the member limit caps the second claim", d(capped["approved_amount"]) == Decimal("190.00"), capped)
+check("going past the limit is still approved and the excess is recorded", d(capped["approved_amount"]) > Decimal("190.00") and d(capped["over_limit"]) > Decimal("0.00"), capped)
 
 print("payment")
 pay = admin.call("pay_insurance_claim", {"claim": claim["id"]})
@@ -198,7 +198,7 @@ threads = [threading.Thread(target=decide, args=(rev, c1["id"])), threading.Thre
 [t.join() for t in threads]
 done = [v for v in outcome.values() if isinstance(v, dict)]
 check("both concurrent decisions finish", len(done) == 2, outcome)
-check("together they never exceed the member limit", sum(d(v["approved_amount"]) for v in done) <= Decimal("1000.00"), [v["approved_amount"] for v in done])
+check("together the excess over the limit is recorded", sum(d(v["approved_amount"]) - d(v["over_limit"]) for v in done) <= Decimal("1000.00"), [(v["approved_amount"], v["over_limit"]) for v in done])
 check("the deductible is used once", sum(d(v["deductible_applied"]) for v in done) == Decimal("100.00"), [v["deductible_applied"] for v in done])
 
 print("migration from hr_benefits")

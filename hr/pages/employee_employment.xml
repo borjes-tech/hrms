@@ -1,0 +1,15 @@
+<page extends="/hr/employees/{id}" roles="hr_user,hr_manager" title="Employment history" section="Employment" params="employee={id}" sort="20">
+  <view type="list" model="employment" source="employment_history">
+    <columns>
+      <column field="date_from" label="From" fieldType="date"/>
+      <column field="state" label="State" fieldType="badge"/>
+      <column field="department" label="Department"/>
+      <column field="job" label="Job"/>
+      <column field="manager" label="Reports to"/>
+      <column field="employment_type" label="Type" fieldType="badge"/>
+      <column field="wage" label="Wage" fieldType="currency"/>
+      <column field="reason" label="Reason"/>
+    </columns>
+    <empty title="No employment history" description="Terms are added when someone is hired and when their pay or placement changes."/>
+  </view>
+</page>

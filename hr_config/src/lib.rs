@@ -98,6 +98,7 @@ forward! {
     bulk_assign_structure_by_department => "hr_payroll";
     create_tax_slab_simple => "hr_payroll";
     list_structures => "hr_payroll";
+    list_payroll_approver_pool => "hr_payroll";
     bulk_assign_shift_by_department => "hr_attendance";
     mark_attendance_bulk => "hr_attendance";
     list_rotations => "hr_attendance";

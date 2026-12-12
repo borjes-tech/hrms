@@ -481,6 +481,12 @@ fn requests() -> Result<Vec<Value>> {
     Ok(out)
 }
 
+/// The employee page passes only the part of the id after the colon; `hr` answers to both forms.
+fn full_employee_id(id: &str) -> Result<String> {
+    let found: Option<Record> = plugins::call("hr", "get_employee", &json!({ "id": id }))?;
+    Ok(found.and_then(|r| r.get("id").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| id.to_string()))
+}
+
 handler! {
     fn create_template(input: NewTemplate) -> Record {
         new_template(input)
@@ -542,6 +548,7 @@ handler! {
         let mut find = db::find::<Record>("perf_appraisal").limit(1000);
         for (field, value) in [("cycle", &input.cycle), ("employee", &input.employee)] {
             if let Some(value) = value {
+                let value = if field == "employee" { full_employee_id(value)? } else { value.to_string() };
                 find = find.filter(field, value.as_str());
             }
         }

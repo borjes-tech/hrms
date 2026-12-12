@@ -5,7 +5,7 @@ use aether_sdk::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-use sp_engine::{Compiled, Kind, RulePack, Structure};
+use sp_engine::{Compiled, Kind, PackChecks, RulePack, Structure};
 
 use crate::common::{id_of, require, require_admin, require_clerk, require_payroll_staff, text, Record};
 use crate::rules::{assignments_overlap, FIXED_FOR_A_RUN, RESERVED_INPUTS};
@@ -24,22 +24,28 @@ pub(crate) struct NewStructure {
 #[derive(Deserialize)]
 pub(crate) struct PackUse {
     /// The pack's id, such as `gm.paye.2025`: one edition, so a payslip can be reproduced.
-    pack: String,
+    pub(crate) pack: String,
     /// The component's id and label in the structure.
-    id: String,
-    label: String,
+    pub(crate) id: String,
+    pub(crate) label: String,
     /// `deduction`, `earning` or `employer`.
-    kind: String,
+    pub(crate) kind: String,
     /// For each input of the pack, a formula of the structure that gives it (`taxable`, `total("pensionable")`).
-    arguments: BTreeMap<String, String>,
+    pub(crate) arguments: BTreeMap<String, String>,
     #[serde(default)]
-    tags: Vec<String>,
+    pub(crate) tags: Vec<String>,
+    /// For each option the pack offers (`method`: `formula` or `table`, say), the choice; the rest take the default.
+    #[serde(default)]
+    pub(crate) options: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
 struct ImportPack {
     description: Value,
     expression: String,
+    /// The CSV text of each reference table the description declares, by the file name it gives.
+    #[serde(default)]
+    tables: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +68,15 @@ struct Setting {
     payer_iban: Option<String>,
     #[serde(default)]
     payer_bic: Option<String>,
+    /// Who may approve a run (user ids); empty means anyone holding the approver role.
+    #[serde(default)]
+    approver_users: Option<Vec<String>>,
+    /// The person who approved a run may not also record its payment (on unless switched off).
+    #[serde(default)]
+    approver_cannot_pay: Option<bool>,
+    /// How many different people approve a run: 1 or 2.
+    #[serde(default)]
+    required_approvals: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -129,7 +144,10 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
     let mut used = Vec::new();
     for usage in &input.packs {
         let record = db::find::<Record>("pay_rule_pack").filter("pack_id", usage.pack.as_str()).filter("is_active", true).first()?.ok_or_else(|| Error::msg(format!("there is no rule pack `{}`", usage.pack)))?;
-        let pack = parse_stored(&record)?;
+        let mut pack = RulePack::parse(&record["description"].to_string(), text(&record, "expression").unwrap_or_default()).map_err(|e| Error::msg(e.to_string()))?;
+        load_pack_tables(&mut pack, &record["tables"])?;
+        let chosen = pack.choices(&usage.options).map_err(|e| Error::msg(e.to_string()))?;
+        let pack = pack.choose(&usage.options).map_err(|e| Error::msg(e.to_string()))?;
         if pack.info.currency != structure.currency {
             return Err(Error::msg(format!("the rule pack `{}` is in {}, the structure in {}", usage.pack, pack.info.currency, structure.currency)));
         }
@@ -139,14 +157,17 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
             "employer" => Kind::Employer,
             _ => return Err(Error::msg("a rule pack's component is a deduction, an earning or an employer cost")),
         };
-        let (constants, mut component) = pack.as_component(&usage.id, &usage.label, kind, &usage.arguments).map_err(Error::msg)?;
+        let (constants, mut component) = pack
+            .as_component(&usage.id, &usage.label, kind, &usage.arguments, &PackChecks::new().allow_unverified().any_date())
+            .map_err(|e| Error::msg(e.to_string()))?;
         component.tags = usage.tags.clone();
         structure.constants.extend(constants);
         structure.components.push(component);
-        used.push(json!({ "pack": usage.pack, "hash": record["hash"], "verified": record["verified"] }));
+        // The table hashes say which printed table this structure was made with, so an old payslip can be re-derived.
+        used.push(json!({ "pack": usage.pack, "hash": record["hash"], "verified": record["verified"], "options": chosen, "tables": pack.table_hashes() }));
     }
     // Payslips keep two digits, so a structure that rounds to anything else cannot be stored faithfully.
-    if structure.rounding.digits != 2 || structure.components.iter().any(|c| c.round.is_some_and(|r| r.digits != 2)) {
+    if structure.rounding.digits() != 2 || structure.components.iter().any(|c| c.round.is_some_and(|r| r.digits() != 2)) {
         return Err(Error::msg("every amount is rounded to two digits: a structure that rounds otherwise cannot be stored on a payslip"));
     }
     let definition = serde_json::to_value(&structure).map_err(|e| Error::msg(e.to_string()))?;
@@ -175,26 +196,35 @@ pub(crate) fn new_structure(input: NewStructure) -> Result<Record> {
         .ok_or_else(|| Error::msg("the structure was saved but cannot be read back"))
 }
 
-fn parse_stored(record: &Record) -> Result<RulePack> {
-    RulePack::parse(&record["description"].to_string(), text(record, "expression").unwrap_or_default()).map_err(Error::msg)
-}
-
 fn import_pack(input: ImportPack) -> Result<Record> {
     require_admin()?;
-    store_pack(input.description, input.expression)
+    store_pack(input.description, input.expression, input.tables)
+}
+
+/// Read a pack's reference tables from the CSV text kept on its record (`{ "<file>": "<csv>" }`).
+pub(crate) fn load_pack_tables(pack: &mut RulePack, stored: &Value) -> Result<()> {
+    pack.load_tables(|file| stored.get(file).and_then(Value::as_str).map(|csv| csv.as_bytes().to_vec()).ok_or_else(|| "the file is not stored with the pack".to_string()))
+        .map_err(|e| Error::msg(e.to_string()))
 }
 
 /// Validate a pack (it parses and its own tests pass) and keep it. Used by the admin import and by the
 /// seed of the packs shipped with the plugin.
-pub(crate) fn store_pack(description_json: Value, expression: String) -> Result<Record> {
+pub(crate) fn store_pack(description_json: Value, expression: String, tables: BTreeMap<String, String>) -> Result<Record> {
     // A form sends the description as text; an API call may send the object itself.
     let description_json = match description_json {
         Value::String(raw) => serde_json::from_str(&raw).map_err(|e| Error::msg(format!("the description is not valid JSON: {e}")))?,
         other => other,
     };
-    let input = ImportPack { description: description_json, expression };
+    let input = ImportPack { description: description_json, expression, tables };
     let description = input.description.to_string();
-    let pack = RulePack::parse(&description, &input.expression).map_err(Error::msg)?;
+    let mut pack = RulePack::parse(&description, &input.expression).map_err(|e| Error::msg(e.to_string()))?;
+    let stored = json!(input.tables);
+    load_pack_tables(&mut pack, &stored)?;
+    if let Some(extra) = input.tables.keys().find(|file| !pack.info.reference_tables.values().any(|t| &t.file == *file)) {
+        return Err(Error::msg(format!("the table file `{extra}` is not declared in the pack's reference_tables")));
+    }
+    // The full row-by-row check of a table against the formula is `check-rules` in the engine, run before a pack ships:
+    // here it would spend a call's whole fuel budget. The pack's own tests are spot checks of the same table.
     let results = pack.run_tests();
     if results.is_empty() {
         return Err(Error::msg("a rule pack comes with tests"));
@@ -208,8 +238,8 @@ pub(crate) fn store_pack(description_json: Value, expression: String) -> Result<
         "pay_rule_pack",
         &json!({
             "pack_id": info.id, "country": info.country, "kind": info.kind, "currency": info.currency, "valid_from": info.valid_from, "valid_to": info.valid_to,
-            "source": info.source, "verified": info.verified, "description": input.description, "expression": input.expression,
-            "hash": sha_hex(&format!("{description}\n{}", input.expression)), "tests": results.len(), "is_active": true,
+            "source": info.source, "verified": info.verified, "description": input.description, "expression": input.expression, "tables": stored,
+            "hash": sha_hex(&format!("{description}\n{}{}", input.expression, pack.table_hashes().values().map(|h| format!("\n{h}")).collect::<String>())), "tests": results.len(), "is_active": true,
         }),
     )
     .map_err(|e| e.or("could not save the pack (this id may exist: an edition is never changed, a new edition has a new id)"))
@@ -223,6 +253,28 @@ pub fn packs_of(code: &str, version: &str) -> Result<Vec<Value>> {
 
 pub fn unverified_allowed() -> Result<bool> {
     Ok(db::find::<Record>("pay_setting").first()?.is_some_and(|s| s.get("allow_unverified_rules") == Some(&json!(true))))
+}
+
+/// How approving runs is set up: who may approve (empty: anyone with the role), whether the approver may also record
+/// the payment, and how many different people approve.
+pub struct ApprovalPolicy {
+    pub approvers: Vec<String>,
+    pub approver_cannot_pay: bool,
+    pub required: i64,
+}
+
+pub fn approval_policy() -> Result<ApprovalPolicy> {
+    let row = db::find::<Record>("pay_setting").first()?;
+    let get = |name: &str| row.as_ref().and_then(|r| r.get(name).cloned());
+    let approvers = match get("approver_users") {
+        Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+        _ => Vec::new(),
+    };
+    Ok(ApprovalPolicy {
+        approvers,
+        approver_cannot_pay: get("approver_cannot_pay").and_then(|v| v.as_bool()).unwrap_or(true),
+        required: get("required_approvals").and_then(|v| v.as_i64()).filter(|n| *n == 2).unwrap_or(1),
+    })
 }
 
 /// Pay periods in a year (12 unless the setting says otherwise).
@@ -240,7 +292,19 @@ fn set_setting(input: Setting) -> Result<Record> {
     if input.periods_per_year.is_some_and(|n| !matches!(n, 1 | 2 | 4 | 12 | 13 | 24 | 26 | 52)) {
         return Err(Error::msg("pay periods per year: 1, 2, 4, 12, 13, 24, 26 or 52"));
     }
+    if input.required_approvals.is_some_and(|n| !matches!(n, 1 | 2)) {
+        return Err(Error::msg("a run needs 1 or 2 approvals"));
+    }
     let mut data = json!({ "allow_unverified_rules": input.allow_unverified_rules });
+    if let Some(users) = &input.approver_users {
+        data["approver_users"] = json!(users);
+    }
+    if let Some(b) = input.approver_cannot_pay {
+        data["approver_cannot_pay"] = json!(b);
+    }
+    if let Some(n) = input.required_approvals {
+        data["required_approvals"] = json!(n);
+    }
     for (name, value) in [("periods_per_year", input.periods_per_year.map(|n| json!(n))), ("require_open_period", input.require_open_period.map(|b| json!(b))), ("email_payslip", input.email_payslip.map(|b| json!(b))), ("count_pending_declarations", input.count_pending_declarations.map(|b| json!(b))), ("pay_suspended", input.pay_suspended.map(|b| json!(b)))] {
         if let Some(value) = value {
             data[name] = value;
@@ -360,7 +424,7 @@ pub(crate) struct ForCompany {
 fn country_code_for(company: Option<&str>) -> Result<Option<String>> {
     let found: Option<Value> = match company {
         Some(id) if !id.is_empty() => plugins::call("company", "get_company", &json!({ "id": id })).ok(),
-        _ => plugins::call::<Option<Value>>("company", "get_default_company", &json!({})).ok().flatten(),
+        _ => plugins::call::<Option<Value>>("company", "get_working_company", &json!({})).ok().flatten(),
     };
     let country_id = found.as_ref().and_then(|c| c.get("country")).and_then(Value::as_str).map(str::to_string);
     if let Some(id) = country_id {
@@ -370,6 +434,12 @@ fn country_code_for(company: Option<&str>) -> Result<Option<String>> {
         }
     }
     org_country_code()
+}
+
+/// The country of the company the person works in now, as packs keep it (lower case); `None` while it has none and
+/// the organization has no default, in which case the rule lists show nothing.
+pub(crate) fn working_country() -> Result<Option<String>> {
+    Ok(country_code_for(None)?.map(|code| code.to_lowercase()))
 }
 
 /// Give every structure stored before outlines existed its outline (see `calc::outline_of`), one at a time: each
@@ -392,19 +462,22 @@ handler! {
         backfill_outlines()
     }
 
-    /// The country of a company (`company`, else the default company), so payroll knows which country pack applies.
+    /// The country of a company (`company`, else the one being worked in), so payroll knows which country pack applies.
     /// `country` is null until a country is chosen for the company or the organization.
     fn payroll_country(input: ForCompany) -> Value {
         require_payroll_staff()?;
         Ok(json!({ "country": country_code_for(input.company.as_deref())? }))
     }
 
-    /// The active rule packs of a company's country (`company`, else the default company). Empty until a country is chosen.
+    /// The active rule packs of a company's country (`company`, else the one being worked in); every active pack
+    /// while no country is chosen, so a picker is never empty for that reason.
     fn org_rule_packs(input: ForCompany) -> Vec<Record> {
         require_payroll_staff()?;
+        let active = db::find("pay_rule_pack").filter("is_active", true).order_by("pack_id").limit(200);
         match country_code_for(input.company.as_deref())? {
-            Some(code) => db::find("pay_rule_pack").filter("country", code.as_str()).filter("is_active", true).order_by("pack_id").limit(200).all(),
-            None => Ok(Vec::new()),
+            // Packs keep the ISO code in lower case (`gm`); companies' countries come upper case.
+            Some(code) => active.filter("country", code.to_lowercase().as_str()).all(),
+            None => active.all(),
         }
     }
 
@@ -441,7 +514,10 @@ handler! {
 
     fn list_rule_packs(_: Empty) -> Vec<Record> {
         require_payroll_staff()?;
-        db::find("pay_rule_pack").order_by("pack_id").limit(200).all()
+        match working_country()? {
+            Some(code) => db::find("pay_rule_pack").filter("country", code.as_str()).order_by("pack_id").limit(200).all(),
+            None => Ok(Vec::new()),
+        }
     }
 
     fn retire_rule_pack(input: Id) -> Record {
@@ -464,6 +540,7 @@ handler! {
             "payer_name": row.as_ref().and_then(|r| r.get("payer_name").cloned()).unwrap_or(Value::Null),
             "payer_iban": row.as_ref().and_then(|r| r.get("payer_iban").cloned()).unwrap_or(Value::Null),
             "payer_bic": row.as_ref().and_then(|r| r.get("payer_bic").cloned()).unwrap_or(Value::Null),
+            "approver_users": approval_policy()?.approvers, "approver_cannot_pay": approval_policy()?.approver_cannot_pay, "required_approvals": approval_policy()?.required,
         }))
     }
 
@@ -482,11 +559,27 @@ handler! {
         require_payroll_staff()?;
         let mut row = db::get_omitting::<Record>("pay_structure", &input.id, &["definition"])?.ok_or_else(|| Error::msg("there is no such structure"))?;
         row["can_edit"] = json!(require_admin().is_ok() && row["is_active"] != json!(false));
-        row["assigned"] = json!(db::count("pay_assignment", aether_sdk::db::Filter::eq("structure", input.id.as_str()))?);
+        row["assigned"] = json!(db::count("pay_assignment", aether_sdk::db::Filter::eq("structure", id_of(&row)?))?); // the link column needs the full `table:key`, the route gives a bare key
         row["inputs"] = json!(crate::calc::input_names(&row).collect::<Vec<_>>().join(", "));
         row["components"] = json!(crate::calc::component_kinds(&row).iter().map(|(id, kind)| format!("{id} ({kind})")).collect::<Vec<_>>().join(", "));
         row["pack_list"] = json!(row["packs"].as_array().into_iter().flatten().map(|p| format!("{} {}", p["pack"].as_str().unwrap_or_default(), if p["verified"] == json!(true) { "(verified)" } else { "(not verified)" })).collect::<Vec<_>>().join(", "));
         Ok(row)
+    }
+
+    /// The structure's lines in the order they are worked out, for the Components tab.
+    fn list_structure_components(input: Id) -> Vec<Value> {
+        require_payroll_staff()?;
+        let row = db::get::<Record>("pay_structure", &input.id)?.ok_or_else(|| Error::msg("there is no such structure"))?;
+        let definition = match &row["definition"] {
+            Value::String(raw) => serde_json::from_str(raw).unwrap_or(Value::Null),
+            other => other.clone(),
+        };
+        Ok(definition["components"].as_array().into_iter().flatten().enumerate().map(|(i, c)| {
+            let one_line = c["formula"].as_str().unwrap_or_default().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+            let formula = if one_line.chars().count() > 140 { format!("{}…", one_line.chars().take(140).collect::<String>()) } else { one_line };
+            let tags = c["tags"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+            json!({ "id": c["id"], "position": i + 1, "code": c["id"], "label": c["label"], "kind": c["kind"], "formula": formula, "tags": tags })
+        }).collect())
     }
 
     fn get_structure(input: Code) -> Record {

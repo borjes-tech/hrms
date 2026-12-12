@@ -12,6 +12,6 @@
       <column field="is_active" label="Active" fieldType="boolean"/>
       <column field="sources" label="Sources"/>
     </columns>
-    <empty title="No tax rules" description="The rules shipped with payroll load when it is installed or upgraded."/>
+    <empty title="No tax rules" description="Only the rules of the country of the company you work in are shown. Set a country on the company, or switch company; shipped rules load when payroll is installed or upgraded."/>
   </view>
 </page>

@@ -555,7 +555,9 @@ fn remove(input: Id) -> Result<Record> {
 
 /// An employee's terms, newest first.
 fn history(input: ForEmployee) -> Result<Vec<Record>> {
-    let mut rows: Vec<Record> = db::find("employment").filter("employee", input.employee.as_str()).order_by("-date_from").limit(200).all()?;
+    // The employee page passes a bare key; the link column needs the full `employee:key`.
+    let employee = require("employee", &input.employee, "employee")?;
+    let mut rows: Vec<Record> = db::find("employment").filter("employee", id_of(&employee)?).order_by("-date_from").limit(200).all()?;
     // This function may read pay for its own use; only an HR manager is shown it.
     if !context::current()?.has_role("hr.hr_manager") {
         for row in rows.iter_mut().filter_map(Value::as_object_mut) {

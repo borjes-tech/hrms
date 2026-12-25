@@ -2,6 +2,11 @@
 
 Notable changes to the HRMS plugins, newest first. Dates are commit dates.
 
+## 2026-12-25
+
+- 2026-12-25: `hr` 0.6.0: record pickers and the employee list find a person by the beginning of any word of the name; pickers show the best matches first. An index on name and status keeps the list sorted by name fast. Needs Aether 0.6.0.
+- 2026-12-25: `hr_recruitment` 0.1.4: fix: adding a candidate by name and email failed. It now takes the person with that email address, or adds them to the directory.
+
 ## 2026-12-12
 - `hr_reports` 0.1.0 (new): one app for HR reports. Other plugins list pages in it with `menu_app="hr_reports"` and add a tab with `extends="/hr/reports"`.
 - `hr` 0.5.0: eight reports (headcount, workforce mix, new joiners, leavers, probation and contracts ending, birthdays, open positions), an Employment history tab on the employee, and more ways to group the employee list. `employment_history` accepts a bare employee id.

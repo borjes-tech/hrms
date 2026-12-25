@@ -2,7 +2,7 @@
 name = "hr_recruitment"
 icon_path = "assets/logo.svg"
 label = "Recruitment"
-version = "0.1.3"
+version = "0.1.4"
 description = "Openings, applications, interviews, feedback and offers, ending in a hire."
 long_description = """
 Openings are for seats of a position and open only when the position has free seats that no other open

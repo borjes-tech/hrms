@@ -39,7 +39,7 @@
       "label": "%display_name%",
       "type": "string",
       "max_length": 320,
-      "index": "plain",
+      "index": "fulltext_partial",
       "help": "Kept up to date from the party's name."
     },
     {
@@ -322,6 +322,13 @@
       "id": "idx_2s4l2dwuyl",
       "fields": [
         "department",
+        "status"
+      ]
+    },
+    {
+      "id": "idx_nlb2iorwg6b4j5zjcgvr",
+      "fields": [
+        "display_name",
         "status"
       ]
     }

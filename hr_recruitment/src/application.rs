@@ -107,9 +107,9 @@ fn resolve_candidate(input: &Apply) -> Result<String> {
     if !email.contains('@') {
         return Err(Error::msg("the candidate needs an email address"));
     }
-    let found: Vec<Record> = plugins::call("party", "search", &json!({ "text": email, "kind": "person", "limit": 20 }))?;
-    if let Some(same) = found.iter().find(|p| text(p, "email").map(normalise_email).as_deref() == Some(email.as_str())) {
-        return Ok(id_of(same)?.to_string());
+    let found: Value = plugins::call("party", "search", &json!({ "filter": { "email": email }, "kind": "person", "limit": 1 }))?;
+    if let Some(same) = found["rows"][0]["id"].as_str() {
+        return Ok(same.to_string());
     }
     let created: Record = plugins::call("party", "create_person", &json!({ "name": person.name, "email": email, "phone": person.phone }))?;
     Ok(id_of(&created)?.to_string())
